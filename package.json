@@ -8,6 +8,7 @@
   "scripts": {
     "build": "npm run build --workspaces",
     "test": "npm test --workspaces --if-present",
-    "test:matrix": "node scripts/run-validation-matrix.mjs"
+    "test:matrix": "node scripts/run-validation-matrix.mjs",
+    "rehearse:local-mocks": "node scripts/rehearse-local-mocks.mjs"
   }
 }
