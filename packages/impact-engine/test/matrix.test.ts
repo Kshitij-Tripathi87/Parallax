@@ -113,6 +113,15 @@ test('PAR-EG-77-003 PAR-EG-X-008 a required test absent from evidence stays inco
 test('PAR-EG-X-002 verification for an earlier commit cannot make a later commit current', () => {
   assert.equal(runPolicy('passed_exact_sha', exactSha, 'customer_authorized'), 'passed');
   assert.equal(runPolicy('passed_exact_sha', staleSha, 'customer_authorized'), 'stale');
+  const commitSha = 'a'.repeat(64);
+  const options = {
+    mode: 'customer_authorized', repositoryId, workflowRef, commitSha, discovered: false,
+    requiredChecks: ['build'], evidence: { authenticated: true, checks: [
+      { name: 'build', repositoryId, workflowRef, attempt: 1, commitSha, conclusion: 'success' },
+    ] },
+  } as const;
+  assert.equal(evaluateVerification(options), 'passed');
+  assert.equal(evaluateVerification({ ...options, commitSha: commitSha.slice(0, -1) + 'b' }), 'stale');
 });
 
 test('v2.1 runs every published combination against local graph and policy code', () => {

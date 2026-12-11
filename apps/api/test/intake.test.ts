@@ -54,13 +54,22 @@ test('PAR-EG-82-008 PAR-EG-83-009 GitHub Actions OIDC validates issuer, exact au
   const seconds = now.getTime() / 1000;
   const keys = createLocalJWKSet({ keys: [publicJwk] });
   const verify = createCiVerifier(identity.audience, keys, now);
-  const makeToken = (audience: string | string[], expiry: number, issuer = 'https://token.actions.githubusercontent.com') =>
-    new SignJWT({ repository_id: identity.repositoryId, repository_owner_id: identity.ownerId, repository: identity.repository,
-      workflow_ref: identity.workflowRef, workflow_sha: identity.workflowSha, ref: identity.ref, sha: identity.commitSha,
-      run_id: identity.runId, run_attempt: String(identity.runAttempt) })
+  const makeToken = (audience: string | string[], expiry: number,
+    issuer = 'https://token.actions.githubusercontent.com', actor = identity) =>
+    new SignJWT({ repository_id: actor.repositoryId, repository_owner_id: actor.ownerId, repository: actor.repository,
+      workflow_ref: actor.workflowRef, workflow_sha: actor.workflowSha, ref: actor.ref, sha: actor.commitSha,
+      run_id: actor.runId, run_attempt: String(actor.runAttempt) })
       .setProtectedHeader({ alg: 'RS256', kid: publicJwk.kid }).setIssuer(issuer).setAudience(audience)
-      .setSubject(identity.subject).setIssuedAt(seconds - 5).setNotBefore(seconds - 5).setExpirationTime(expiry).sign(privateKey);
+      .setSubject(actor.subject).setIssuedAt(seconds - 5).setNotBefore(seconds - 5).setExpirationTime(expiry).sign(privateKey);
   assert.deepEqual(await verify(await makeToken(identity.audience, seconds + 60)), identity);
+  const sha256Identity = { ...identity, commitSha: 'b'.repeat(64), workflowSha: 'c'.repeat(64),
+    subject: 'repo:fixture@20/runner@10:ref:refs/heads/main' };
+  const sign = (actor: CiIdentity) => makeToken(identity.audience, seconds + 60, undefined, actor);
+  assert.deepEqual(await verify(await sign(sha256Identity)), sha256Identity);
+  for (const invalid of ['a'.repeat(39), 'a'.repeat(41), 'a'.repeat(63), 'a'.repeat(65), 'g'.repeat(64)]) {
+    await assert.rejects(verify(await sign({ ...sha256Identity, commitSha: invalid })), /CI_IDENTITY_INVALID/u);
+    await assert.rejects(verify(await sign({ ...sha256Identity, workflowSha: invalid })), /CI_IDENTITY_INVALID/u);
+  }
   for (const token of [
     await makeToken('other-audience', seconds + 60),
     await makeToken([identity.audience, 'other-audience'], seconds + 60),

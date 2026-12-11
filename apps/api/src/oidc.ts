@@ -1,4 +1,5 @@
 import { createRemoteJWKSet, jwtVerify, type JWTVerifyGetKey, type JWTPayload } from 'jose';
+import { gitObjectIdPattern } from '@parallax/evidence-contracts';
 
 const issuer = 'https://token.actions.githubusercontent.com';
 const host = createRemoteJWKSet(new URL(`${issuer}/.well-known/jwks`), {
@@ -21,7 +22,6 @@ export type CiIdentity = {
 };
 
 const numericId = /^[1-9][0-9]{0,19}$/u;
-const sha = /^[a-f0-9]{40}$/u;
 const repositoryName = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/u;
 const gitRef = /^refs\/(?:heads|tags)\/[A-Za-z0-9._/-]+$/u;
 function claim(payload: JWTPayload, name: string, max: number, pattern?: RegExp): string {
@@ -51,10 +51,10 @@ export function createCiVerifier(audience: string, keys: JWTVerifyGetKey = host,
       ownerId: claim(payload, 'repository_owner_id', 20, numericId),
       repository: claim(payload, 'repository', 256, repositoryName),
       workflowRef: claim(payload, 'workflow_ref', 512),
-      workflowSha: claim(payload, 'workflow_sha', 40, sha),
+      workflowSha: claim(payload, 'workflow_sha', 64, gitObjectIdPattern),
       jobWorkflowRef: payload.job_workflow_ref === undefined ? null : claim(payload, 'job_workflow_ref', 512),
       ref: claim(payload, 'ref', 256, gitRef),
-      commitSha: claim(payload, 'sha', 40, sha),
+      commitSha: claim(payload, 'sha', 64, gitObjectIdPattern),
       subject: claim(payload, 'sub', 512),
       audience,
       runId: claim(payload, 'run_id', 20, numericId),

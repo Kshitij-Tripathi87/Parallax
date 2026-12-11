@@ -3,12 +3,11 @@ import { PgBoss } from 'pg-boss';
 import { dispatchOutbox, explanationQueue, graphQueue, type QueueScope } from './outbox.ts';
 import { promoteReviewedGraph } from './promotion.ts';
 import { runExplanationJob } from './explain-job.ts';
-import { configureProvider } from './provider.ts';
+import { configureProviderFromEnvironment } from './provider.ts';
 
 const connectionString = process.env.PARALLAX_WORKER_DATABASE_URL;
 if (!connectionString) throw new Error('PARALLAX_WORKER_DATABASE_URL is required');
-const provider = configureProvider(process.env.PARALLAX_EXPLANATION_PROVIDER_KEY,
-  process.env.PARALLAX_EXPLANATION_PROVIDER_URL, process.env.PARALLAX_EXPLANATION_PROVIDER_TOKEN);
+const provider = configureProviderFromEnvironment(process.env);
 const boss = new PgBoss({ connectionString, migrate: false, max: 4 });
 const pool = new Pool({ connectionString, max: 4, statement_timeout: 10000, connectionTimeoutMillis: 3000 });
 boss.on('error', () => process.stderr.write('QUEUE_ERROR\n'));

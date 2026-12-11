@@ -34,7 +34,7 @@ function browserSignIn() {
 }
 const app = createApi({ verifyCi: createCiVerifier(audience), intake: postgresIntakeStore(pool), readGraph: postgresGraphReads(pool),
   evidenceRevision: postgresEvidenceRevision(pool), ready, signIn: browserSignIn(), explanationJobs: process.env.PARALLAX_BROWSER_OIDC_PUBLIC_ORIGIN
-    ? postgresExplanationJobs(pool, process.env.PARALLAX_BROWSER_OIDC_PUBLIC_ORIGIN) : undefined });
+    ? postgresExplanationJobs(pool, process.env.PARALLAX_BROWSER_OIDC_PUBLIC_ORIGIN, process.env.PARALLAX_AI_ENABLED === 'true') : undefined });
 try {
   if (!await ready()) throw new Error('API database migration or restricted runtime role missing');
   await app.listen({ host: process.env.PARALLAX_API_HOST ?? '127.0.0.1', port });

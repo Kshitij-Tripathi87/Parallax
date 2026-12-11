@@ -1,3 +1,5 @@
+import { gitObjectIdPattern } from '@parallax/evidence-contracts';
+
 /** Inputs for this module must be established by authenticated server-side services. */
 export type GraphReadGrant = { organizationId: string; repositoryIds: readonly string[] };
 
@@ -31,7 +33,7 @@ export function evaluateVerification(input: VerificationInput):
   if (!evidence.authenticated || input.mode === 'synthetic_fixture' || evidence.checks.length > 1000 ||
     requiredChecks.length > 100 || evidence.checks.some(check => check.repositoryId !== repositoryId ||
       check.workflowRef !== workflowRef || !Number.isSafeInteger(check.attempt) || check.attempt < 1)) return 'untrusted';
-  if (!/^[a-f0-9]{40}$/u.test(commitSha) || !requiredChecks.length) return 'incomplete';
+  if (!gitObjectIdPattern.test(commitSha) || !requiredChecks.length) return 'incomplete';
   const wanted = new Set(requiredChecks);
   const latest = new Map<string, Check>();
   let stale = false;

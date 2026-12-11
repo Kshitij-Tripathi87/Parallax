@@ -8,6 +8,7 @@ const combinationOutput = `${output}.combinations-${process.pid}`;
 process.env.PARALLAX_MATRIX_OUTPUT = combinationOutput;
 const packages = new Map([
   ['apps/api/test', '@parallax/api'],
+  ['apps/worker/test', '@parallax/worker'],
   ['apps-web/test', '@parallax/console'],
   ['cli/test', '@parallax/cli'],
   ['packages/evidence-graph/test', '@parallax/evidence-graph'],

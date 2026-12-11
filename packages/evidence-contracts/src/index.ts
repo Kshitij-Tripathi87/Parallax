@@ -1,6 +1,8 @@
 import { createRequire } from 'node:module';
 import type { ValidateFunction } from 'ajv';
 
+export const gitObjectIdPattern = /^(?:[a-f0-9]{40}|[a-f0-9]{64})$/u;
+
 export type Digest = `sha256:${string}`;
 export type EvidenceClass = 'compiler_symbol' | 'adapter_rule' | 'contract_parser' | 'source_location'
   | 'test_reference' | 'user_assertion' | 'heuristic' | 'fixture';

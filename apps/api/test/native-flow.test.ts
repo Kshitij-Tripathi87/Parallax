@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { test } from 'node:test';
+import { generateKeyPair, SignJWT } from 'jose';
 import { Pool } from 'pg';
 import { assertFinalizedGraph, digest, edgeIdentity, nodeIdentity, provenanceIdentity, scopeIdentity, snapshotIdentity } from '@parallax/evidence-graph';
 import type { EdgeType, GraphContext, NodeIdentity, ProvenanceInput } from '@parallax/evidence-contracts';
@@ -13,7 +14,7 @@ import { createApi } from '../src/app.ts';
 import { postgresEvidenceRevision } from '../src/evidence-stream.ts';
 import { postgresIntakeStore, type Submission } from '../src/intake.ts';
 import { postgresGraphReads } from '../src/reads.ts';
-import type { CiIdentity } from '../src/oidc.ts';
+import { createCiVerifier, type CiIdentity } from '../src/oidc.ts';
 
 const database = process.env.PARALLAX_TEST_DATABASE_URL;
 test('PAR-EG-X-011 PAR-EG-X-012 PAR-EG-X-019 native PostgreSQL binds replay, rollback and concurrent promotion', { skip: !database }, async t => {
@@ -28,8 +29,9 @@ test('PAR-EG-X-011 PAR-EG-X-012 PAR-EG-X-019 native PostgreSQL binds replay, rol
   const token = randomBytes(32).toString('base64url');
   const actor: CiIdentity = {
     repositoryId: '987650', ownerId: '42', repository: 'fixture/sample', ref: 'refs/heads/main', audience: 'parallax-native-test',
-    subject: 'repo:fixture/sample:ref:refs/heads/main', workflowRef: 'fixture/sample/.github/workflows/parallax.yml@refs/heads/main',
-    jobWorkflowRef: null, commitSha: 'a'.repeat(40), workflowSha: 'a'.repeat(40), runId: '56789', runAttempt: 1,
+    subject: 'repo:fixture@42/sample@987650:ref:refs/heads/main',
+    workflowRef: 'fixture/sample/.github/workflows/parallax.yml@refs/heads/main',
+    jobWorkflowRef: null, commitSha: 'a'.repeat(64), workflowSha: 'b'.repeat(64), runId: '56789', runAttempt: 1,
   };
   const contractDigest = digest('native contract');
   const changeDigest = digest('native change');
@@ -173,18 +175,35 @@ test('PAR-EG-X-011 PAR-EG-X-012 PAR-EG-X-019 native PostgreSQL binds replay, rol
       assert.throws(() => assertFinalizedGraph({ ...tampered, digest: snapshotIdentity(tampered) }, context),
         /GRAPH_INVALID_CONFIDENCE/u);
     });
-    const receipts = await Promise.all([
-      store.persist(org, actor, submission, 'native-replay', randomUUID()),
-      store.persist(org, actor, submission, 'native-replay', randomUUID()),
-    ]);
+    await assert.rejects(store.persist(org, { ...actor, workflowSha: actor.workflowSha.slice(0, -1) + 'c' },
+      submission, 'native-replay', randomUUID()), /ACCESS_DENIED/u);
+    await assert.rejects(store.persist(org, { ...actor, commitSha: actor.commitSha.slice(0, -1) + 'c' },
+      submission, 'native-replay', randomUUID()), /REPORT_PROVENANCE_MISMATCH/u);
+    const { publicKey, privateKey } = await generateKeyPair('RS256');
+    const issuedAt = Math.floor(Date.now() / 1000);
+    const ciToken = await new SignJWT({ repository_id: actor.repositoryId, repository_owner_id: actor.ownerId,
+      repository: actor.repository, workflow_ref: actor.workflowRef, workflow_sha: actor.workflowSha, ref: actor.ref,
+      sha: actor.commitSha, run_id: actor.runId, run_attempt: String(actor.runAttempt) })
+      .setProtectedHeader({ alg: 'RS256', kid: 'native-fixture' }).setIssuer('https://token.actions.githubusercontent.com')
+      .setSubject(actor.subject).setAudience(actor.audience).setIssuedAt(issuedAt).setNotBefore(issuedAt)
+      .setExpirationTime(issuedAt + 60).sign(privateKey);
+    const intakeApi = createApi({ ready: async () => true, verifyCi: createCiVerifier(actor.audience, async () => publicKey), intake: store });
+    t.after(() => intakeApi.close());
+    const postReport = () => intakeApi.inject({ method: 'POST', url: `/v1/organizations/${org}/analysis-reports`,
+      headers: { authorization: `Bearer ${ciToken}`, 'idempotency-key': 'native-replay' }, payload: submission });
+    const receipts = (await Promise.all([postReport(), postReport()])).map(response => {
+      assert.equal(response.statusCode, 202, response.body);
+      return response.json();
+    });
     assert.deepEqual(receipts.map(receipt => receipt.status).sort(), ['accepted', 'duplicate']);
     await assert.rejects(store.persist(org, actor, { ...submission, reportId: 'different-report' }, 'native-replay', randomUUID()),
       /IDEMPOTENCY_CONFLICT/u);
     const outbox = await client.query('SELECT count(*)::int AS count FROM outbox_events WHERE organization_id=$1', [org]);
     assert.equal(outbox.rows[0].count, 1);
-    const pending = await client.query<{ id: string; request_digest: string }>(
-      'SELECT id,request_digest FROM ci_report_intake WHERE organization_id=$1', [org]);
+    const pending = await client.query<{ id: string; request_digest: string; commit_sha: string }>(
+      'SELECT id,request_digest,commit_sha FROM ci_report_intake WHERE organization_id=$1', [org]);
     const intake = pending.rows[0];
+    assert.equal(intake.commit_sha, actor.commitSha);
     boss = new PgBoss({ connectionString: database, supervise: false });
     await boss.start();
     await boss.createQueue(graphQueue);
@@ -431,8 +450,11 @@ test('PAR-EG-X-011 PAR-EG-X-012 PAR-EG-X-019 native PostgreSQL binds replay, rol
     });
     await client.query(`INSERT INTO policy_sets(organization_id,name,config) VALUES($1,'fixture',
       '{"aiEnabled":true,"explanationProvider":"fixture"}')`, [org]);
-    const jobs = postgresExplanationJobs(appPool, 'https://console.example.invalid');
+    const jobs = postgresExplanationJobs(appPool, 'https://console.example.invalid', true);
     const changeScope = { organizationId: org, repositoryId: repo, changeId, cookie: query.cookie };
+    const disabledJobs = postgresExplanationJobs(appPool, 'https://console.example.invalid', false);
+    await assert.rejects(disabledJobs.request(changeScope, 'https://console.example.invalid', randomUUID()), /AI_DISABLED/u);
+    assert.equal((await client.query('SELECT 1 FROM ai_explanation_jobs WHERE organization_id=$1', [org])).rowCount, 0);
     await assert.rejects(jobs.request(changeScope, 'https://other.example.invalid', randomUUID()), /ACCESS_DENIED/u);
     const task = await jobs.request(changeScope, 'https://console.example.invalid', randomUUID());
     assert.deepEqual(await jobs.request(changeScope, 'https://console.example.invalid', randomUUID()), task);

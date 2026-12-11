@@ -5,7 +5,7 @@ import { authorizeGraphRead } from './reads.ts';
 type Scope = { organizationId: string; repositoryId: string; cookie: string | undefined; changeId: string };
 const uuid = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/u;
 
-export function postgresExplanationJobs(pool: Pool, allowedOrigin: string) {
+export function postgresExplanationJobs(pool: Pool, allowedOrigin: string, enabled: boolean) {
   const expected = new URL(allowedOrigin);
   if (expected.protocol !== 'https:' || expected.username || expected.password) throw new Error('INVALID_EXPLANATION_ORIGIN');
   return {
@@ -16,6 +16,7 @@ export function postgresExplanationJobs(pool: Pool, allowedOrigin: string) {
       try {
         await client.query('BEGIN');
         const user = await authorizeGraphRead(client, scope);
+        if (!enabled) throw new IntakeError(403, 'AI_DISABLED');
         const policy = await client.query<{ id: string; enabled: boolean; provider: string | null }>(`
           SELECT id,config->'aiEnabled'='true'::jsonb AS enabled,config->>'explanationProvider' AS provider
           FROM policy_sets WHERE organization_id=$1 AND active ORDER BY version DESC,created_at DESC,id LIMIT 1`,
