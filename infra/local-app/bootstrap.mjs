@@ -24,6 +24,17 @@ function transactionBody(sql) {
   return hasBegin ? body.replace(ending, '') : sql;
 }
 
+async function inTransaction(work) {
+  await admin.query('BEGIN');
+  try {
+    await work();
+    await admin.query('COMMIT');
+  } catch (error) {
+    await admin.query('ROLLBACK').catch(() => undefined);
+    throw error;
+  }
+}
+
 async function migrate() {
   const directory = new URL('migrations/', dbFiles);
   const files = (await readdir(directory)).filter(name => /^\d{4}_[a-z0-9_]+\.sql$/u.test(name)).sort();
@@ -51,15 +62,10 @@ async function migrate() {
       continue;
     }
     phase = name;
-    await admin.query('BEGIN');
-    try {
+    await inTransaction(async () => {
       await admin.query(transactionBody(sql));
       await admin.query('INSERT INTO parallax_local.migrations (filename, sha256) VALUES ($1, $2)', [name, checksum]);
-      await admin.query('COMMIT');
-    } catch (error) {
-      await admin.query('ROLLBACK').catch(() => undefined);
-      throw error;
-    }
+    });
   }
 }
 
@@ -83,20 +89,26 @@ try {
   phase = 'migrations';
   await migrate();
   phase = 'runtime grants';
-  await configureRole(apiConfig);
-  await configureRole(workerConfig);
   const apiGrants = await readFile(new URL('runtime-grants.sql', dbFiles), 'utf8');
   const workerGrants = await readFile(new URL('worker-grants.sql', dbFiles), 'utf8');
-  await admin.query(apiGrants.replaceAll(':"api_role"', localRoles.api));
-  await admin.query(workerGrants.replaceAll(':"worker_role"', localRoles.worker));
+  await inTransaction(async () => {
+    await configureRole(apiConfig);
+    await configureRole(workerConfig);
+    await admin.query(transactionBody(apiGrants).replaceAll(':"api_role"', localRoles.api));
+    await admin.query(transactionBody(workerGrants).replaceAll(':"worker_role"', localRoles.worker));
+    phase = 'queue schema setup';
+    await admin.query(`CREATE SCHEMA IF NOT EXISTS pgboss AUTHORIZATION ${localRoles.worker}`);
+    const { rows: [queueSchema] } = await admin.query(`
+      SELECT pg_get_userbyid(nspowner) AS owner FROM pg_namespace WHERE nspname = 'pgboss'`);
+    if (queueSchema.owner !== localRoles.worker) throw new Error('The queue schema must be owned by the local worker');
+  });
   phase = 'queue initialization';
-  await admin.query(`CREATE SCHEMA IF NOT EXISTS pgboss AUTHORIZATION ${localRoles.worker}`);
-  const { rows: [queueSchema] } = await admin.query(`
-    SELECT pg_get_userbyid(nspowner) AS owner FROM pg_namespace WHERE nspname = 'pgboss'`);
-  if (queueSchema.owner !== localRoles.worker) throw new Error('The queue schema must be owned by the local worker');
   const boss = new PgBoss({ ...workerConfig, createSchema: false, supervise: false, schedule: false });
-  await boss.start();
-  await boss.stop();
+  try {
+    await boss.start();
+  } finally {
+    await boss.stop();
+  }
   process.stdout.write('Local migrations, restricted roles, and queue are ready.\n');
 } catch (error) {
   const sqlState = /^[A-Z0-9]{5}$/u.test(error?.code ?? '') ? ` (${error.code})` : '';

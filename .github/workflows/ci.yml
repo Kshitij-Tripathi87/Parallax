@@ -119,8 +119,20 @@ jobs:
           export PARALLAX_LOCAL_DB_API_PASSWORD="$(openssl rand -hex 24)"
           export PARALLAX_LOCAL_DB_WORKER_PASSWORD="$(openssl rand -hex 24)"
           compose() { docker compose -f infra/compose.app.yaml "$@"; }
+          db() { compose exec -T postgres psql -X -v ON_ERROR_STOP=1 -U parallax_local_admin -d parallax_app_local "$@"; }
           trap 'compose down --volumes' EXIT
           compose config --quiet
+          compose up --wait --wait-timeout 120 postgres
+          compose build bootstrap
+          db -c 'CREATE SCHEMA pgboss'
+          if bootstrap_output=$(compose run --rm --no-deps bootstrap 2>&1); then
+            echo 'Bootstrap accepted a queue schema owned by the administrator.' >&2
+            exit 1
+          fi
+          grep -F 'Local database bootstrap failed during queue schema setup' <<< "$bootstrap_output"
+          test "$(db -At -c "SELECT count(*) FROM pg_roles WHERE rolname IN ('parallax_local_api', 'parallax_local_worker')")" = 0
+          db -c 'DROP SCHEMA pgboss'
+          echo 'Bootstrap rolled back runtime roles after refusing the queue schema owner.'
           compose up --build --wait --wait-timeout 120
           curl --fail --silent http://127.0.0.1:3001/v1/health/ready
           curl --fail --silent --output /dev/null http://127.0.0.1:3000/
