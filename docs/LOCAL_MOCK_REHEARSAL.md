@@ -29,7 +29,7 @@ Keep these conditions true throughout the rehearsal:
 1. PARALLAX_AI_ENABLED=false in the operator shell and in any local API/worker process.
 2. Tenant policy aiEnabled remains false. Do not enable it to run the unit rehearsal.
 3. Do not create or paste an OpenAI API key, generic gateway token, OIDC client secret, GitHub token, or cloud credential.
-4. The rehearsal script removes those credential variables, database URLs and cloud/GitHub credential variables from its child process.
+4. The rehearsal script starts the child process with only the required system paths, temporary directory settings and mock rehearsal flags.
 5. The test provider's fixture-only values are hard-coded non-credentials inside tests and are consumed only by an intercepted fetch.
 6. PARALLAX_TEST_DATABASE_URL is removed from the rehearsal child process, so this command cannot mutate a database.
 7. Do not use real provider endpoints, real issuer URLs, DNS, a cloud project or a staging environment.
@@ -125,6 +125,7 @@ Expected assertions:
 - The authorization redirect includes state, nonce, client ID, callback URL, and an S256 PKCE challenge.
 - The callback exchanges the mock authorization code using the matching verifier.
 - The ID token signature, issuer, audience, subject, expiry and nonce are checked through the real JOSE verification path.
+- An incorrect issuer, audience or nonce, a malformed subject, an expired token or an invalid signature rejects the callback before a session is issued.
 - Session issuance receives only the hash of the opaque session token, not the raw cookie value.
 - The resulting session cookie is Secure, HttpOnly, SameSite=Lax, host-only, and time-bounded.
 - The login state cookie is cleared after completion.
