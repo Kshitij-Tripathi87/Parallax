@@ -6,6 +6,18 @@ import type { Pool } from 'pg';
 import { createApi } from '../src/app.ts';
 import { configuredSignIn } from '../src/sign-in.ts';
 
+if (process.env.PARALLAX_LOCAL_MOCK_REHEARSAL === '1') {
+  assert.equal(process.env.PARALLAX_AI_ENABLED, 'false');
+  for (const name of [
+    'PARALLAX_OPENAI_API_KEY', 'OPENAI_API_KEY', 'PARALLAX_EXPLANATION_PROVIDER_KEY',
+    'PARALLAX_EXPLANATION_PROVIDER_URL', 'PARALLAX_EXPLANATION_PROVIDER_TOKEN',
+    'PARALLAX_BROWSER_OIDC_CLIENT_SECRET', 'PARALLAX_BROWSER_OIDC_STATE_KEY',
+    'PARALLAX_DATABASE_URL', 'PARALLAX_WORKER_DATABASE_URL', 'PARALLAX_TEST_DATABASE_URL',
+    'PARALLAX_DB_PASSWORD', 'GOOGLE_APPLICATION_CREDENTIALS',
+    'GITHUB_TOKEN', 'GH_TOKEN', 'HTTPS_PROXY', 'HTTP_PROXY',
+  ]) assert.equal(process.env[name], undefined, name + ' must not reach the rehearsal process');
+}
+
 test('mock OIDC issuer completes configuredSignIn code exchange, JWKS verification and PKCE without network access', async t => {
   const issuer = 'https://mock-identity.example.invalid';
   const authorizeUrl = issuer + '/authorize';

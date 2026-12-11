@@ -18,6 +18,16 @@ jobs:
           cache: npm
       - run: npm ci --ignore-scripts
       - name: Run hermetic sign-in and explanation mock rehearsal
+        env:
+          PARALLAX_AI_ENABLED: 'true'
+          PARALLAX_OPENAI_API_KEY: fixture-only-strip-sentinel
+          OPENAI_API_KEY: fixture-only-strip-sentinel
+          PARALLAX_EXPLANATION_PROVIDER_TOKEN: fixture-only-strip-sentinel
+          PARALLAX_BROWSER_OIDC_CLIENT_SECRET: fixture-only-strip-sentinel
+          PARALLAX_TEST_DATABASE_URL: postgresql://mock.invalid/must-not-connect
+          PARALLAX_DB_PASSWORD: fixture-only-strip-sentinel
+          GOOGLE_APPLICATION_CREDENTIALS: /tmp/fixture-only-sentinel
+          HTTPS_PROXY: http://127.0.0.1:9
         run: npm run rehearse:local-mocks
       - run: npm run test:matrix
         env:
@@ -64,6 +74,10 @@ jobs:
           node-version-file: .node-version
           cache: npm
       - run: npm ci --ignore-scripts
+      - name: Validate provider-neutral local Compose configuration
+        env:
+          PARALLAX_DB_PASSWORD: compose-config-only-fixture
+        run: docker compose -f infra/compose.yaml config --quiet
       - name: Apply migrations and check the restricted runtime role
         env:
           PG_CONTAINER: ${{ job.services.postgres.id }}
