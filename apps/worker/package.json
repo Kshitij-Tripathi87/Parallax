@@ -1,0 +1,15 @@
+{
+  "name": "@parallax/worker",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": { "build": "tsc --project tsconfig.json", "test": "node --test", "start": "node src/main.ts", "retention": "node src/retention.ts" },
+  "dependencies": {
+    "@parallax/evidence-contracts": "0.1.0",
+    "@parallax/evidence-graph": "0.1.0",
+    "@parallax/impact-engine": "0.1.0",
+    "pg": "^8.16.0",
+    "pg-boss": "12.41.0"
+  },
+  "devDependencies": { "@types/node": "^22.0.0", "@types/pg": "^8.15.0", "typescript": "^6.0.0" }
+}

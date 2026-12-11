@@ -1,0 +1,18 @@
+flowchart TB
+  Internet --> WAF[Managed WAF / Load Balancer]
+  WAF --> WEB[Web Container]
+  WAF --> API[Fastify API Container]
+  API --> DB[(Managed PostgreSQL)]
+  API --> OUTBOX[Outbox + pg-boss Tables]
+  WORKER[Worker Container] --> DB
+  WORKER --> S3[(Private Object Store)]
+  WORKER --> GH[GitHub APIs]
+  WORKER --> LLM[Optional Model API]
+  CI[Customer GitHub-hosted Runner] -->|CLI analysis/report| API
+  SECRETS[Managed Secrets + KMS] --> API
+  SECRETS --> WORKER
+  OBS[Logs / Metrics / Traces] --- WEB
+  OBS --- API
+  OBS --- WORKER
+  CLI[Developer Laptop] --> LOCAL[Local Contract + Source Analysis]
+  LOCAL --> CI

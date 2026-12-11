@@ -1,0 +1,29 @@
+name: Parallax Dependency Analysis
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+  id-token: write
+jobs:
+  parallax-analysis:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '26'
+      - run: npm ci
+      - name: Run Parallax analysis
+        run: npx @parallax/cli scan --config parallax.config.json --output parallax-report.json
+      - name: Upload sanitized report using OIDC
+        run: npx @parallax/cli report upload --file parallax-report.json --oidc
+        env:
+          PARALLAX_API_BASE_URL: ${{ vars.PARALLAX_API_BASE_URL }}
+          PARALLAX_WORKFLOW_ID: ${{ vars.PARALLAX_WORKFLOW_ID }}

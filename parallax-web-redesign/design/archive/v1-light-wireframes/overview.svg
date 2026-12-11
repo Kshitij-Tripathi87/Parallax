@@ -1,0 +1,77 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="900" viewBox="0 0 1440 900">
+<rect width="1440" height="900" fill="#F4F3EF"/>
+<rect x="0" y="0" width="236" height="900" rx="0" fill="#FFFFFF" stroke="#D9D8D0" stroke-width="1"/>
+<text x="28" y="43" fill="#252620" font-size="25" font-weight="700" font-family="Inter,Arial,sans-serif">parallax</text>
+<text x="28" y="65" fill="#707168" font-size="9" font-weight="600" font-family="Inter,Arial,sans-serif">DEPENDENCY INTELLIGENCE</text>
+<line x1="0" y1="84" x2="236" y2="84" stroke="#D9D8D0" stroke-width="1"/>
+<rect x="14" y="101" width="208" height="36" rx="8" fill="#F4F0EA" stroke="none" stroke-width="1"/>
+<text x="34" y="126" fill="#A85B36" font-size="13" font-weight="600" font-family="Inter,Arial,sans-serif">Overview</text>
+<text x="34" y="174" fill="#707168" font-size="13" font-weight="500" font-family="Inter,Arial,sans-serif">Changes</text>
+<text x="34" y="222" fill="#707168" font-size="13" font-weight="500" font-family="Inter,Arial,sans-serif">Integrations</text>
+<text x="34" y="270" fill="#707168" font-size="13" font-weight="500" font-family="Inter,Arial,sans-serif">Migrations</text>
+<text x="34" y="318" fill="#707168" font-size="13" font-weight="500" font-family="Inter,Arial,sans-serif">Verification</text>
+<line x1="0" y1="795" x2="236" y2="795" stroke="#D9D8D0" stroke-width="1"/>
+<text x="28" y="829" fill="#707168" font-size="10" font-weight="600" font-family="Inter,Arial,sans-serif">ACME WORKSPACE</text>
+<text x="28" y="854" fill="#252620" font-size="13" font-weight="600" font-family="Inter,Arial,sans-serif">Engineering team</text>
+<rect x="236" y="0" width="1204" height="64" rx="0" fill="#FFFFFF" stroke="#D9D8D0" stroke-width="1"/>
+<text x="268" y="39" fill="#707168" font-size="12" font-weight="500" font-family="Inter,Arial,sans-serif">acme / production-api</text>
+<text x="1284" y="39" fill="#707168" font-size="12" font-weight="500" font-family="Inter,Arial,sans-serif">Help</text>
+<rect x="1350" y="15" width="34" height="34" rx="17" fill="#ECEBE6" stroke="none" stroke-width="1"/>
+<text x="1361" y="37" fill="#252620" font-size="12" font-weight="700" font-family="Inter,Arial,sans-serif">A</text>
+<text x="270" y="112" fill="#252620" font-size="26" font-weight="700" font-family="Inter,Arial,sans-serif">Overview</text>
+<text x="270" y="137" fill="#707168" font-size="11" font-weight="400" font-family="Inter,Arial,sans-serif">PARALLAX CONSOLE  /  Illustrative wireframe data</text>
+<rect x="270" y="164" width="1136" height="78" rx="10" fill="#FFFFFF" stroke="#D9D8D0" stroke-width="1"/>
+<text x="294" y="194" fill="#252620" font-size="18" font-weight="650" font-family="Inter,Arial,sans-serif">What needs engineering attention?</text>
+<text x="294" y="218" fill="#707168" font-size="12" font-weight="400" font-family="Inter,Arial,sans-serif">A live view of supported dependencies, upstream changes and verified migration work.</text>
+<rect x="270" y="260" width="264" height="105" rx="10" fill="#FFFFFF" stroke="#D9D8D0" stroke-width="1"/>
+<text x="288" y="288" fill="#707168" font-size="12" font-weight="500" font-family="Inter,Arial,sans-serif">Repositories</text>
+<text x="288" y="329" fill="#252620" font-size="29" font-weight="700" font-family="Inter,Arial,sans-serif">04</text>
+<text x="358" y="328" fill="#707168" font-size="10" font-weight="400" font-family="Inter,Arial,sans-serif">Connected</text>
+<rect x="558" y="260" width="264" height="105" rx="10" fill="#FFFFFF" stroke="#D9D8D0" stroke-width="1"/>
+<text x="576" y="288" fill="#707168" font-size="12" font-weight="500" font-family="Inter,Arial,sans-serif">Contracts</text>
+<text x="576" y="329" fill="#252620" font-size="29" font-weight="700" font-family="Inter,Arial,sans-serif">12</text>
+<text x="646" y="328" fill="#707168" font-size="10" font-weight="400" font-family="Inter,Arial,sans-serif">Supported sources</text>
+<rect x="846" y="260" width="264" height="105" rx="10" fill="#FFFFFF" stroke="#D9D8D0" stroke-width="1"/>
+<text x="864" y="288" fill="#707168" font-size="12" font-weight="500" font-family="Inter,Arial,sans-serif">Open impacts</text>
+<text x="864" y="329" fill="#252620" font-size="29" font-weight="700" font-family="Inter,Arial,sans-serif">03</text>
+<text x="934" y="328" fill="#707168" font-size="10" font-weight="400" font-family="Inter,Arial,sans-serif">1 high · 2 probable</text>
+<rect x="1134" y="260" width="264" height="105" rx="10" fill="#FFFFFF" stroke="#D9D8D0" stroke-width="1"/>
+<text x="1152" y="288" fill="#707168" font-size="12" font-weight="500" font-family="Inter,Arial,sans-serif">PRs awaiting review</text>
+<text x="1152" y="329" fill="#252620" font-size="29" font-weight="700" font-family="Inter,Arial,sans-serif">02</text>
+<text x="1222" y="328" fill="#707168" font-size="10" font-weight="400" font-family="Inter,Arial,sans-serif">Human approval required</text>
+<text x="270" y="415" fill="#252620" font-size="16" font-weight="650" font-family="Inter,Arial,sans-serif">Change attention queue</text>
+<text x="1192" y="415" fill="#A85B36" font-size="11" font-weight="600" font-family="Inter,Arial,sans-serif">View all changes →</text>
+<rect x="270" y="434" width="710" height="330" rx="10" fill="#FFFFFF" stroke="#D9D8D0" stroke-width="1"/>
+<text x="292" y="464" fill="#707168" font-size="10" font-weight="600" font-family="Inter,Arial,sans-serif">CHANGE</text>
+<text x="570" y="464" fill="#707168" font-size="10" font-weight="600" font-family="Inter,Arial,sans-serif">INTEGRATION</text>
+<text x="748" y="464" fill="#707168" font-size="10" font-weight="600" font-family="Inter,Arial,sans-serif">IMPACT</text>
+<text x="883" y="464" fill="#707168" font-size="10" font-weight="600" font-family="Inter,Arial,sans-serif">STATE</text>
+<line x1="290" y1="480" x2="958" y2="480" stroke="#D9D8D0" stroke-width="1"/>
+<text x="292" y="520" fill="#252620" font-size="13" font-weight="600" font-family="Inter,Arial,sans-serif">Response property removed</text>
+<text x="570" y="520" fill="#707168" font-size="12" font-weight="400" font-family="Inter,Arial,sans-serif">Payments API</text>
+<rect x="748" y="502" width="94" height="24" rx="12" fill="#F8F0E3" stroke="none" stroke-width="1"/><text x="758" y="518" fill="#B34335" font-size="11" font-weight="600" font-family="Inter,Arial,sans-serif">Confirmed</text>
+<text x="884" y="520" fill="#B34335" font-size="12" font-weight="600" font-family="Inter,Arial,sans-serif">Needs review</text>
+<line x1="290" y1="543" x2="958" y2="543" stroke="#D9D8D0" stroke-width="1"/>
+<text x="292" y="598" fill="#252620" font-size="13" font-weight="600" font-family="Inter,Arial,sans-serif">Enum member added</text>
+<text x="570" y="598" fill="#707168" font-size="12" font-weight="400" font-family="Inter,Arial,sans-serif">CRM API</text>
+<rect x="748" y="580" width="94" height="24" rx="12" fill="#F8F0E3" stroke="none" stroke-width="1"/><text x="758" y="596" fill="#A66B16" font-size="11" font-weight="600" font-family="Inter,Arial,sans-serif">Probable</text>
+<text x="884" y="598" fill="#A66B16" font-size="12" font-weight="600" font-family="Inter,Arial,sans-serif">Investigate</text>
+<line x1="290" y1="621" x2="958" y2="621" stroke="#D9D8D0" stroke-width="1"/>
+<text x="292" y="676" fill="#252620" font-size="13" font-weight="600" font-family="Inter,Arial,sans-serif">Operation deprecated</text>
+<text x="570" y="676" fill="#707168" font-size="12" font-weight="400" font-family="Inter,Arial,sans-serif">Billing API</text>
+<rect x="748" y="658" width="94" height="24" rx="12" fill="#F8F0E3" stroke="none" stroke-width="1"/><text x="758" y="674" fill="#496D86" font-size="11" font-weight="600" font-family="Inter,Arial,sans-serif">Uncertain</text>
+<text x="884" y="676" fill="#496D86" font-size="12" font-weight="600" font-family="Inter,Arial,sans-serif">Unresolved</text>
+<line x1="290" y1="699" x2="958" y2="699" stroke="#D9D8D0" stroke-width="1"/>
+<rect x="1000" y="434" width="406" height="330" rx="10" fill="#FFFFFF" stroke="#D9D8D0" stroke-width="1"/>
+<text x="1024" y="464" fill="#252620" font-size="16" font-weight="650" font-family="Inter,Arial,sans-serif">Recent verification</text>
+<text x="1024" y="494" fill="#252620" font-size="13" font-weight="600" font-family="Inter,Arial,sans-serif">Migration PR #128</text>
+<text x="1024" y="516" fill="#707168" font-size="11" font-weight="400" font-family="Inter,Arial,sans-serif">payments-api · commit 7c1a92e</text>
+<rect x="1024" y="532" width="104" height="24" rx="12" fill="#F8F0E3" stroke="none" stroke-width="1"/><text x="1034" y="548" fill="#A66B16" font-size="11" font-weight="600" font-family="Inter,Arial,sans-serif">INCOMPLETE</text>
+<line x1="1024" y1="575" x2="1380" y2="575" stroke="#D9D8D0" stroke-width="1"/>
+<text x="1024" y="605" fill="#252620" font-size="13" font-weight="600" font-family="Inter,Arial,sans-serif">Migration PR #126</text>
+<text x="1024" y="627" fill="#707168" font-size="11" font-weight="400" font-family="Inter,Arial,sans-serif">crm-api · commit 91ac0bd</text>
+<rect x="1024" y="643" width="78" height="24" rx="12" fill="#F8F0E3" stroke="none" stroke-width="1"/><text x="1034" y="659" fill="#28664C" font-size="11" font-weight="600" font-family="Inter,Arial,sans-serif">PASSED</text>
+<text x="1024" y="718" fill="#707168" font-size="10" font-weight="400" font-family="Inter,Arial,sans-serif">Statuses reflect configured checks only.</text>
+<text x="270" y="815" fill="#252620" font-size="14" font-weight="650" font-family="Inter,Arial,sans-serif">Source sync</text>
+<text x="270" y="840" fill="#707168" font-size="11" font-weight="400" font-family="Inter,Arial,sans-serif">12 contracts monitored · 1 source stale · last successful sync 08:40 UTC</text>
+</svg>

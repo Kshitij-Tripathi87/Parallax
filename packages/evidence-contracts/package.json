@@ -1,0 +1,14 @@
+{
+  "name": "@parallax/evidence-contracts",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./schema": "./schema/graph-snapshot.v1.schema.json",
+    "./impact-schema": "./schema/impact-assessment.v1.schema.json"
+  },
+  "scripts": { "build": "tsc --project tsconfig.json" },
+  "dependencies": { "ajv": "^8.17.1", "ajv-formats": "^3.0.1" },
+  "devDependencies": { "@types/node": "^22.0.0", "typescript": "^6.0.0" }
+}

@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="900" viewBox="0 0 1440 900">
+<rect width="1440" height="900" fill="#F4F3EF"/>
+<rect x="0" y="0" width="236" height="900" rx="0" fill="#FFFFFF" stroke="#D9D8D0" stroke-width="1"/>
+<text x="28" y="43" fill="#252620" font-size="25" font-weight="700" font-family="Inter,Arial,sans-serif">parallax</text>
+<text x="28" y="65" fill="#707168" font-size="9" font-weight="600" font-family="Inter,Arial,sans-serif">DEPENDENCY INTELLIGENCE</text>
+<line x1="0" y1="84" x2="236" y2="84" stroke="#D9D8D0" stroke-width="1"/>
+<text x="34" y="126" fill="#707168" font-size="13" font-weight="500" font-family="Inter,Arial,sans-serif">Overview</text>
+<text x="34" y="174" fill="#707168" font-size="13" font-weight="500" font-family="Inter,Arial,sans-serif">Changes</text>
+<text x="34" y="222" fill="#707168" font-size="13" font-weight="500" font-family="Inter,Arial,sans-serif">Integrations</text>
+<rect x="14" y="245" width="208" height="36" rx="8" fill="#F4F0EA" stroke="none" stroke-width="1"/>
+<text x="34" y="270" fill="#A85B36" font-size="13" font-weight="600" font-family="Inter,Arial,sans-serif">Migrations</text>
+<text x="34" y="318" fill="#707168" font-size="13" font-weight="500" font-family="Inter,Arial,sans-serif">Verification</text>
+<line x1="0" y1="795" x2="236" y2="795" stroke="#D9D8D0" stroke-width="1"/>
+<text x="28" y="829" fill="#707168" font-size="10" font-weight="600" font-family="Inter,Arial,sans-serif">ACME WORKSPACE</text>
+<text x="28" y="854" fill="#252620" font-size="13" font-weight="600" font-family="Inter,Arial,sans-serif">Engineering team</text>
+<rect x="236" y="0" width="1204" height="64" rx="0" fill="#FFFFFF" stroke="#D9D8D0" stroke-width="1"/>
+<text x="268" y="39" fill="#707168" font-size="12" font-weight="500" font-family="Inter,Arial,sans-serif">acme / production-api / migration_208</text>
+<text x="1284" y="39" fill="#707168" font-size="12" font-weight="500" font-family="Inter,Arial,sans-serif">Help</text>
+<rect x="1350" y="15" width="34" height="34" rx="17" fill="#ECEBE6" stroke="none" stroke-width="1"/>
+<text x="1361" y="37" fill="#252620" font-size="12" font-weight="700" font-family="Inter,Arial,sans-serif">A</text>
+<text x="270" y="112" fill="#252620" font-size="26" font-weight="700" font-family="Inter,Arial,sans-serif">Migrations</text>
+<text x="270" y="137" fill="#707168" font-size="11" font-weight="400" font-family="Inter,Arial,sans-serif">PARALLAX CONSOLE  /  Illustrative wireframe data</text>
+<text x="270" y="174" fill="#252620" font-size="18" font-weight="650" font-family="Inter,Arial,sans-serif">Customer response migration</text>
+<rect x="1110" y="153" width="82" height="24" rx="12" fill="#F8F0E3" stroke="none" stroke-width="1"/><text x="1120" y="169" fill="#A66B16" font-size="11" font-weight="600" font-family="Inter,Arial,sans-serif">DRAFT PR</text>
+<rect x="1200" y="153" width="120" height="24" rx="12" fill="#F8F0E3" stroke="none" stroke-width="1"/><text x="1210" y="169" fill="#A66B16" font-size="11" font-weight="600" font-family="Inter,Arial,sans-serif">CI INCOMPLETE</text>
+<text x="270" y="198" fill="#707168" font-size="11" font-weight="400" font-family="ui-monospace,monospace">Base 7c1a92e → Proposed 91b2c44 · 2 files changed</text>
+<rect x="270" y="226" width="720" height="386" rx="10" fill="#FFFFFF" stroke="#D9D8D0" stroke-width="1"/>
+<text x="292" y="256" fill="#707168" font-size="11" font-weight="650" font-family="Inter,Arial,sans-serif">PROPOSED PATCH</text>
+<text x="292" y="289" fill="#252620" font-size="12" font-weight="650" font-family="ui-monospace,monospace">src/billing/customer-summary.ts</text>
+<rect x="292" y="306" width="676" height="268" rx="7" fill="#F7F7F4" stroke="none" stroke-width="1"/>
+<text x="312" y="342" fill="#B34335" font-size="12" font-weight="500" font-family="ui-monospace,monospace">- const email = customer.email;</text>
+<text x="312" y="382" fill="#28664C" font-size="12" font-weight="500" font-family="ui-monospace,monospace">+ const displayName = customer.displayName;</text>
+<text x="312" y="430" fill="#B34335" font-size="12" font-weight="500" font-family="ui-monospace,monospace">- return formatCustomer(email);</text>
+<text x="312" y="470" fill="#28664C" font-size="12" font-weight="500" font-family="ui-monospace,monospace">+ return formatCustomer(displayName);</text>
+<text x="312" y="535" fill="#707168" font-size="10" font-weight="400" font-family="Inter,Arial,sans-serif">Patch must be validated against base commit and allowed paths.</text>
+<rect x="1010" y="226" width="396" height="386" rx="10" fill="#FFFFFF" stroke="#D9D8D0" stroke-width="1"/>
+<text x="1032" y="256" fill="#707168" font-size="11" font-weight="650" font-family="Inter,Arial,sans-serif">VERIFICATION</text>
+<text x="1032" y="294" fill="#252620" font-size="13" font-weight="600" font-family="Inter,Arial,sans-serif">Test suite</text>
+<rect x="1288" y="275" width="78" height="24" rx="12" fill="#F8F0E3" stroke="none" stroke-width="1"/><text x="1298" y="291" fill="#28664C" font-size="11" font-weight="600" font-family="Inter,Arial,sans-serif">PASSED</text>
+<text x="1032" y="330" fill="#252620" font-size="13" font-weight="600" font-family="Inter,Arial,sans-serif">Type check</text>
+<rect x="1288" y="311" width="78" height="24" rx="12" fill="#F8F0E3" stroke="none" stroke-width="1"/><text x="1298" y="327" fill="#28664C" font-size="11" font-weight="600" font-family="Inter,Arial,sans-serif">PASSED</text>
+<text x="1032" y="366" fill="#252620" font-size="13" font-weight="600" font-family="Inter,Arial,sans-serif">Integration tests</text>
+<rect x="1288" y="347" width="78" height="24" rx="12" fill="#F8F0E3" stroke="none" stroke-width="1"/><text x="1298" y="363" fill="#A66B16" font-size="11" font-weight="600" font-family="Inter,Arial,sans-serif">NOT RUN</text>
+<line x1="1032" y1="393" x2="1380" y2="393" stroke="#D9D8D0" stroke-width="1"/>
+<text x="1032" y="426" fill="#707168" font-size="12" font-weight="400" font-family="Inter,Arial,sans-serif">Overall result</text>
+<text x="1032" y="455" fill="#A66B16" font-size="19" font-weight="700" font-family="Inter,Arial,sans-serif">INCOMPLETE</text>
+<text x="1032" y="490" fill="#707168" font-size="11" font-weight="400" font-family="Inter,Arial,sans-serif">Required integration check did not run.</text>
+<text x="1032" y="535" fill="#707168" font-size="10" font-weight="600" font-family="Inter,Arial,sans-serif">Tested commit</text>
+<text x="1032" y="557" fill="#252620" font-size="12" font-weight="600" font-family="ui-monospace,monospace">91b2c44…</text>
+<text x="1032" y="584" fill="#707168" font-size="10" font-weight="400" font-family="Inter,Arial,sans-serif">New head SHA invalidates this result.</text>
+<rect x="270" y="634" width="1136" height="126" rx="10" fill="#FFFFFF" stroke="#D9D8D0" stroke-width="1"/>
+<text x="292" y="664" fill="#707168" font-size="11" font-weight="650" font-family="Inter,Arial,sans-serif">REVIEW &amp; APPROVAL</text>
+<text x="292" y="696" fill="#252620" font-size="12" font-weight="600" font-family="Inter,Arial,sans-serif">Repository: acme/production-api</text>
+<text x="292" y="720" fill="#707168" font-size="11" font-weight="400" font-family="Inter,Arial,sans-serif">Allowed paths: 2  ·  Patch validation: passed  ·  Merge: customer-controlled</text>
+<rect x="1130" y="686" width="230" height="38" rx="8" fill="#A85B36" stroke="none" stroke-width="1"/>
+<text x="1150" y="710" fill="#FFFFFF" font-size="11" font-weight="600" font-family="Inter,Arial,sans-serif">Open draft pull request ↗</text>
+</svg>

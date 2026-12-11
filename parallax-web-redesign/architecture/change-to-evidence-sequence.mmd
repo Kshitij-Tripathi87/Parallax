@@ -1,0 +1,33 @@
+sequenceDiagram
+  participant Provider as API Provider
+  participant Sync as Contract Sync Worker
+  participant DB as Parallax DB
+  participant CLI as Customer Runner / CLI
+  participant Analyzer as Analyzer + SDK Adapter
+  participant API as Parallax API
+  participant UI as Parallax Console
+  participant GH as GitHub
+
+  Provider->>Sync: New supported contract source revision
+  Sync->>Sync: Validate host, content size, dialect
+  Sync->>DB: Store version hashes and parsed contract metadata
+  Sync->>DB: Store deterministic structural changes
+  DB-->>CLI: Customer workflow sees pending change (or manual run)
+  CLI->>Analyzer: Contract pair + repository commit
+  Analyzer->>Analyzer: Parse AST / type evidence / adapter mapping
+  Analyzer->>Analyzer: Build provenance graph + impact + limitations
+  Analyzer-->>CLI: Versioned local report
+  CLI->>API: Upload only when cloud reporting is explicitly enabled
+  API->>API: Validate schema, org, repo, SHA, payload minimization
+  API->>DB: Persist graph fragment and impact records
+  UI->>API: Request change detail
+  API-->>UI: Contract diff + graph + confidence + test evidence
+  UI->>API: Request migration proposal
+  API->>DB: Store bounded proposal request
+  Note over API,GH: Draft PR flow is a later gated capability
+  API->>GH: Create draft PR with explicit permission
+  GH-->>API: PR number and head SHA
+  GH-->>API: Check run/workflow events
+  API->>DB: Store checks tied to exact tested SHA
+  UI->>API: View verification
+  API-->>UI: Passed / failed / incomplete / stale commit

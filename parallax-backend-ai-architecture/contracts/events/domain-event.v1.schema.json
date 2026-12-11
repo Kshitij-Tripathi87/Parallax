@@ -1,0 +1,20 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.parallax.invalid/events/domain-event.v1.json",
+  "title": "Parallax Domain Event v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["eventId", "eventType", "schemaVersion", "occurredAt", "organizationId", "aggregate", "correlationId", "idempotencyKey", "payload"],
+  "properties": {
+    "eventId": { "type": "string" },
+    "eventType": { "type": "string", "minLength": 1, "maxLength": 120 },
+    "schemaVersion": { "type": "integer", "minimum": 1 },
+    "occurredAt": { "type": "string", "format": "date-time" },
+    "organizationId": { "type": "string" },
+    "aggregate": { "type": "object", "additionalProperties": false, "required": ["type", "id", "revision"], "properties": { "type": { "type": "string" }, "id": { "type": "string" }, "revision": { "type": "integer", "minimum": 0 } } },
+    "correlationId": { "type": "string" },
+    "causationId": { "type": ["string", "null"] },
+    "idempotencyKey": { "type": "string", "minLength": 1, "maxLength": 255 },
+    "payload": { "type": "object" }
+  }
+}

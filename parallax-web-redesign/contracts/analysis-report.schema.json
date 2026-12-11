@@ -1,0 +1,450 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://parallax.invalid/schemas/analysis-report/v1",
+  "title": "Parallax Analysis Report v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "reportId",
+    "generatedAt",
+    "tool",
+    "contractPair",
+    "repository",
+    "status",
+    "structuralChanges",
+    "graph",
+    "impacts",
+    "coverage",
+    "unresolved",
+    "limitations"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "const": 1
+    },
+    "reportId": {
+      "type": "string",
+      "minLength": 1
+    },
+    "generatedAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "tool": {
+      "type": "object",
+      "required": [
+        "name",
+        "version",
+        "analyzerVersion"
+      ],
+      "properties": {
+        "name": {
+          "const": "parallax"
+        },
+        "version": {
+          "type": "string"
+        },
+        "analyzerVersion": {
+          "type": "string"
+        },
+        "adapterVersions": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "compilerApiVersion": {
+          "type": "string"
+        }
+      }
+    },
+    "contractPair": {
+      "type": "object",
+      "required": [
+        "contractId",
+        "baseRawSha256",
+        "candidateRawSha256",
+        "baseCanonicalSha256",
+        "candidateCanonicalSha256",
+        "dialect"
+      ],
+      "properties": {
+        "contractId": {
+          "type": "string"
+        },
+        "baseRawSha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "candidateRawSha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "baseCanonicalSha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "candidateCanonicalSha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "dialect": {
+          "type": "string"
+        }
+      }
+    },
+    "repository": {
+      "type": "object",
+      "required": [
+        "rootLabel",
+        "commitSha",
+        "workingTreeClean"
+      ],
+      "properties": {
+        "rootLabel": {
+          "type": "string"
+        },
+        "commitSha": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "workingTreeClean": {
+          "type": "boolean"
+        },
+        "sourceUpload": {
+          "const": false
+        },
+        "githubRepositoryId": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 1,
+          "description": "Required by hosted ingestion and must match the signed GitHub Actions OIDC repository_id claim; optional for offline local CLI reports."
+        },
+        "fullName": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Display-only GitHub owner/repository; the numeric repository ID is authoritative."
+        }
+      }
+    },
+    "status": {
+      "enum": [
+        "completed",
+        "partial",
+        "failed"
+      ]
+    },
+    "structuralChanges": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "changeId",
+          "ruleId",
+          "ruleVersion",
+          "kind",
+          "severity",
+          "contractPointer"
+        ],
+        "properties": {
+          "changeId": {
+            "type": "string"
+          },
+          "ruleId": {
+            "type": "string"
+          },
+          "ruleVersion": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "severity": {
+            "enum": [
+              "critical",
+              "high",
+              "medium",
+              "low",
+              "info"
+            ]
+          },
+          "operationId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "httpMethod": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "path": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "contractPointer": {
+            "type": "string"
+          },
+          "oldValue": {},
+          "newValue": {}
+        }
+      }
+    },
+    "graph": {
+      "type": "object",
+      "required": [
+        "nodes",
+        "edges"
+      ],
+      "properties": {
+        "nodes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/graphNode"
+          }
+        },
+        "edges": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/graphEdge"
+          }
+        }
+      }
+    },
+    "impacts": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "impactId",
+          "changeId",
+          "applicationImpact",
+          "confidence",
+          "evidenceIds",
+          "limitations"
+        ],
+        "properties": {
+          "impactId": {
+            "type": "string"
+          },
+          "changeId": {
+            "type": "string"
+          },
+          "applicationImpact": {
+            "enum": [
+              "confirmed",
+              "probable",
+              "uncertain",
+              "none_observed",
+              "unsupported"
+            ]
+          },
+          "confidence": {
+            "enum": [
+              "confirmed",
+              "probable",
+              "uncertain",
+              "unsupported"
+            ]
+          },
+          "evidenceIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "limitations": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    },
+    "coverage": {
+      "type": "object",
+      "required": [
+        "status",
+        "testsFound",
+        "testsMapped"
+      ],
+      "properties": {
+        "status": {
+          "enum": [
+            "covered",
+            "partially_covered",
+            "not_found",
+            "not_analyzed"
+          ]
+        },
+        "testsFound": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "testsMapped": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "testReferences": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          }
+        }
+      }
+    },
+    "unresolved": {
+      "type": "array",
+      "items": {
+        "type": "object"
+      }
+    },
+    "limitations": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  },
+  "$defs": {
+    "graphNode": {
+      "type": "object",
+      "required": [
+        "id",
+        "type",
+        "stableKey",
+        "attributes"
+      ],
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "type": {
+          "type": "string"
+        },
+        "stableKey": {
+          "type": "string"
+        },
+        "attributes": {
+          "type": "object"
+        }
+      }
+    },
+    "graphEdge": {
+      "type": "object",
+      "required": [
+        "id",
+        "from",
+        "to",
+        "type",
+        "confidence",
+        "evidence"
+      ],
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "from": {
+          "type": "string"
+        },
+        "to": {
+          "type": "string"
+        },
+        "type": {
+          "type": "string"
+        },
+        "confidence": {
+          "enum": [
+            "confirmed",
+            "probable",
+            "uncertain",
+            "unsupported"
+          ]
+        },
+        "evidence": {
+          "type": "object",
+          "required": [
+            "kind",
+            "ruleId",
+            "ruleVersion",
+            "explanationCode"
+          ],
+          "properties": {
+            "kind": {
+              "type": "string"
+            },
+            "ruleId": {
+              "type": "string"
+            },
+            "ruleVersion": {
+              "type": "string"
+            },
+            "adapterId": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "adapterVersion": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "sourcePath": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "line": {
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "column": {
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "contractPointer": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "repositoryCommitSha": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "contractCanonicalSha256": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "explanationCode": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    }
+  }
+}

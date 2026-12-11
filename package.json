@@ -1,0 +1,13 @@
+{
+  "name": "parallax-platform",
+  "version": "0.1.0",
+  "private": true,
+  "workspaces": ["apps-web", "apps/api", "apps/worker", "cli", "packages/evidence-contracts", "packages/evidence-graph", "packages/impact-engine"],
+  "engines": { "node": "26.13.0", "npm": "11.20.0" },
+  "packageManager": "npm@11.20.0",
+  "scripts": {
+    "build": "npm run build --workspaces",
+    "test": "npm test --workspaces --if-present",
+    "test:matrix": "node scripts/run-validation-matrix.mjs"
+  }
+}

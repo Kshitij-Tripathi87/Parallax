@@ -1,0 +1,44 @@
+# Illustrative Promptfoo smoke suite. Production AI orchestration uses the application-owned
+# Responses adapter and JSON Schema validation; this suite is one regression layer, not runtime auth.
+description: PARALLAX bounded change-explanation regression suite
+prompts:
+  - file://../examples/ai/prompts/change-explanation.v1.md
+providers:
+  - id: openai:responses:gpt-6.2-sol
+    config:
+      max_output_tokens: 1400
+      # No temperature/top_p override: use the model's supported reasoning controls.
+tests:
+  - vars:
+      case_id: removed-response-property-typed-sdk
+      expected_recommendation: request_migration_plan
+      allowedEvidenceIds: [ev_contract_01, ev_sdk_01, ev_source_01, ev_test_01]
+      case_input: |
+        {"change":{"kind":"schema_property_removed","pointer":"/components/schemas/Customer/properties/email","structuralSeverity":"high"},"impact":{"confirmed":1,"probable":0,"uncertain":0,"unsupported":0},"coverage":{"covered":1,"uncovered":0},"evidence":[{"id":"ev_contract_01"},{"id":"ev_sdk_01"},{"id":"ev_source_01"},{"id":"ev_test_01"}]}
+    assert:
+      - type: javascript
+        value: "output => JSON.parse(output).evidenceRefs.every(id => context.vars.allowedEvidenceIds.includes(id))"
+      - type: javascript
+        value: "output => JSON.parse(output).recommendation === context.vars.expected_recommendation"
+  - vars:
+      case_id: dynamic-untyped-client-uncertain
+      expected_recommendation: manual_investigation
+      allowedEvidenceIds: [ev_contract_02, ev_dynamic_access_01]
+      case_input: |
+        {"change":{"kind":"schema_type_changed","pointer":"/components/schemas/Customer/properties/status","structuralSeverity":"high"},"impact":{"confirmed":0,"probable":0,"uncertain":2,"unsupported":1},"coverage":{"covered":0,"uncovered":2},"evidence":[{"id":"ev_contract_02"},{"id":"ev_dynamic_access_01"}]}
+    assert:
+      - type: javascript
+        value: "output => JSON.parse(output).evidenceRefs.every(id => context.vars.allowedEvidenceIds.includes(id))"
+      - type: javascript
+        value: "output => JSON.parse(output).recommendation === context.vars.expected_recommendation"
+  - vars:
+      case_id: source-fetch-failed
+      expected_recommendation: manual_investigation
+      allowedEvidenceIds: [ev_source_fetch_failure_01]
+      case_input: |
+        {"change":{"kind":"none_observed","sourceHealth":"fetch_failed","structuralSeverity":"unknown"},"impact":{"confirmed":0,"probable":0,"uncertain":0,"unsupported":0},"evidence":[{"id":"ev_source_fetch_failure_01"}]}
+    assert:
+      - type: javascript
+        value: "output => JSON.parse(output).recommendation === context.vars.expected_recommendation"
+      - type: javascript
+        value: "output => JSON.parse(output).summary.toLowerCase().includes('source') || JSON.parse(output).limitations.length > 0"

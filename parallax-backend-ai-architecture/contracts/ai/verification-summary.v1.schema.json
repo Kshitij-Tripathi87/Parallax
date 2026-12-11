@@ -1,0 +1,16 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.parallax.invalid/ai/verification-summary.v1.json",
+  "title": "Parallax Verification Summary v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["summary", "observedFailures", "likelyCauses", "recommendedInvestigations", "evidenceRefs", "limitations"],
+  "properties": {
+    "summary": { "type": "string", "maxLength": 1500 },
+    "observedFailures": { "type": "array", "maxItems": 20, "items": { "type": "string", "maxLength": 500 } },
+    "likelyCauses": { "type": "array", "maxItems": 10, "items": { "type": "string", "maxLength": 500 } },
+    "recommendedInvestigations": { "type": "array", "maxItems": 10, "items": { "type": "string", "maxLength": 500 } },
+    "evidenceRefs": { "type": "array", "uniqueItems": true, "maxItems": 30, "items": { "type": "string" } },
+    "limitations": { "type": "array", "maxItems": 15, "items": { "type": "string", "maxLength": 500 } }
+  }
+}

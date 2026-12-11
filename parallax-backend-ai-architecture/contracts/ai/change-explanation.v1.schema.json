@@ -1,0 +1,40 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.parallax.invalid/ai/change-explanation.v1.json",
+  "title": "Parallax Change Explanation v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["summary", "whyItMatters", "facts", "uncertainties", "unsupportedItems", "recommendation", "requiresHumanDecision", "evidenceRefs", "limitations"],
+  "properties": {
+    "summary": { "type": "string", "minLength": 1, "maxLength": 500 },
+    "whyItMatters": { "type": "string", "minLength": 1, "maxLength": 2000 },
+    "facts": { "type": "array", "maxItems": 20, "items": { "$ref": "#/$defs/fact" } },
+    "uncertainties": { "type": "array", "maxItems": 20, "items": { "$ref": "#/$defs/uncertainty" } },
+    "unsupportedItems": { "type": "array", "maxItems": 20, "items": { "type": "string", "maxLength": 500 } },
+    "recommendation": { "type": "string", "enum": ["review_impact", "request_mapping", "request_migration_plan", "monitor", "no_action_observed", "manual_investigation"] },
+    "requiresHumanDecision": { "type": "boolean" },
+    "evidenceRefs": { "type": "array", "uniqueItems": true, "maxItems": 30, "items": { "type": "string", "minLength": 1, "maxLength": 128 } },
+    "limitations": { "type": "array", "maxItems": 15, "items": { "type": "string", "maxLength": 500 } }
+  },
+  "$defs": {
+    "fact": {
+      "type": "object", "additionalProperties": false,
+      "required": ["statement", "evidenceRefs", "certainty"],
+      "properties": {
+        "statement": { "type": "string", "minLength": 1, "maxLength": 700 },
+        "evidenceRefs": { "type": "array", "minItems": 1, "maxItems": 10, "items": { "type": "string" } },
+        "certainty": { "type": "string", "enum": ["deterministic", "confirmed_mapping", "probable_mapping"] }
+      }
+    },
+    "uncertainty": {
+      "type": "object", "additionalProperties": false,
+      "required": ["question", "whyUnknown", "suggestedResolution", "evidenceRefs"],
+      "properties": {
+        "question": { "type": "string", "maxLength": 400 },
+        "whyUnknown": { "type": "string", "maxLength": 700 },
+        "suggestedResolution": { "type": "string", "maxLength": 500 },
+        "evidenceRefs": { "type": "array", "maxItems": 10, "items": { "type": "string" } }
+      }
+    }
+  }
+}

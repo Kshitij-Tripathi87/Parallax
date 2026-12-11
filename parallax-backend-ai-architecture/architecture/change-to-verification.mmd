@@ -1,0 +1,28 @@
+sequenceDiagram
+  participant Provider as API Provider
+  participant Worker as Parallax Worker
+  participant DB as PostgreSQL
+  participant Engine as Deterministic Engines
+  participant CLI as Customer CLI/CI
+  participant AI as AI Orchestrator
+  participant User as Console User
+  participant GH as GitHub App
+  Provider->>Worker: New spec / scheduled fetch
+  Worker->>DB: Store source attempt and contract version
+  Worker->>Engine: Parse, canonicalize, diff
+  Engine->>DB: Persist structural change
+  CLI->>Engine: Scan repository locally
+  Engine->>CLI: Evidence graph report
+  CLI->>Worker: OIDC-authenticated sanitized report
+  Worker->>DB: Validate and persist graph/impact
+  Worker->>AI: Queue explanation if policy allows
+  AI->>DB: Store validated structured explanation
+  User->>DB: Request migration plan
+  DB->>AI: Queue plan task
+  AI->>DB: Store plan/patch proposal
+  User->>GH: Approve specific patch hash and base SHA
+  GH->>DB: Store draft PR metadata
+  CLI->>GH: Customer CI tests PR head commit
+  GH->>Worker: Signed checks/webhook
+  Worker->>DB: Evaluate exact SHA and required checks
+  User->>DB: Read verification evidence

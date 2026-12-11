@@ -1,0 +1,26 @@
+flowchart LR
+  subgraph Customer[Customer trust boundary]
+    Repo[Private source repo]
+    Runner[GitHub-hosted / customer runner]
+    CLI[Parallax CLI]
+    Repo --> Runner --> CLI
+  end
+  subgraph Cloud[Parallax cloud boundary]
+    API[Fastify API]
+    Worker[Worker]
+    DB[(Tenant-isolated Postgres)]
+    Store[(Encrypted artifact store)]
+    AI[AI adapter]
+    API --> DB
+    Worker --> DB
+    Worker --> Store
+    Worker --> AI
+  end
+  subgraph Provider[External processor boundary]
+    Model[Approved model API]
+    GH[GitHub API]
+  end
+  CLI -->|OIDC report; no full source by default| API
+  AI -->|Minimized, policy-approved context| Model
+  API --> GH
+  Worker --> GH

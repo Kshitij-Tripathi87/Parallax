@@ -1,0 +1,776 @@
+openapi: 3.1.0
+info:
+  title: PARALLAX Control Plane API
+  version: 1.0.0
+  description: Versioned control-plane API. Tenant scope is derived from authenticated membership. Customer CI report
+    ingestion uses GitHub Actions OIDC tokens validated against pre-registered trusted workflows.
+servers:
+- url: https://api.example.invalid/v1
+security:
+- sessionCookie: []
+paths:
+  /me:
+    get:
+      operationId: getCurrentUser
+      summary: Get authenticated user and organization memberships.
+      responses:
+        '200':
+          description: Successful response
+      security:
+      - sessionCookie: []
+  /organizations:
+    get:
+      operationId: listOrganizations
+      summary: List organizations accessible to the authenticated user.
+      responses:
+        '200':
+          description: Successful response
+      security:
+      - sessionCookie: []
+    post:
+      operationId: createOrganization
+      summary: Create an organization and initial owner membership.
+      responses:
+        '201':
+          description: Organization created
+        '409':
+          description: Slug already exists
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - name
+              - slug
+              properties:
+                name:
+                  type: string
+                  minLength: 1
+                  maxLength: 120
+                slug:
+                  type: string
+                  pattern: ^[a-z0-9-]+$
+      security:
+      - sessionCookie: []
+  /organizations/{orgId}:
+    get:
+      operationId: getOrganization
+      summary: Get an authorized organization.
+      responses:
+        '200':
+          description: Successful response
+      parameters:
+      - $ref: '#/components/parameters/OrgId'
+      security:
+      - sessionCookie: []
+  /organizations/{orgId}/members:
+    get:
+      operationId: listOrganizationMembers
+      summary: List organization members.
+      responses:
+        '200':
+          description: Successful response
+      parameters:
+      - $ref: '#/components/parameters/OrgId'
+      security:
+      - sessionCookie: []
+  /organizations/{orgId}/github/installations:
+    get:
+      operationId: listGitHubInstallations
+      summary: List authorized GitHub App installations.
+      responses:
+        '200':
+          description: Successful response
+      parameters:
+      - $ref: '#/components/parameters/OrgId'
+      security:
+      - sessionCookie: []
+  /github/installations/callback:
+    post:
+      operationId: completeGitHubInstallation
+      summary: Complete GitHub App installation callback.
+      responses:
+        '201':
+          description: Installation linked
+        '400':
+          description: Invalid state or installation callback
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - installationId
+              - state
+              properties:
+                installationId:
+                  type: integer
+                state:
+                  type: string
+      security:
+      - sessionCookie: []
+  /organizations/{orgId}/repositories:
+    get:
+      operationId: listRepositories
+      summary: List repositories granted to connected installations.
+      responses:
+        '200':
+          description: Successful response
+      parameters:
+      - $ref: '#/components/parameters/OrgId'
+      security:
+      - sessionCookie: []
+  /organizations/{orgId}/repositories/{repositoryId}/sync:
+    post:
+      operationId: syncRepository
+      summary: Request repository inventory refresh.
+      responses:
+        '202':
+          description: Sync queued
+      parameters:
+      - $ref: '#/components/parameters/OrgId'
+      - $ref: '#/components/parameters/RepositoryId'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      security:
+      - sessionCookie: []
+  /organizations/{orgId}/integrations:
+    get:
+      operationId: listIntegrations
+      summary: List integrations.
+      responses:
+        '200':
+          description: Successful response
+      parameters:
+      - $ref: '#/components/parameters/OrgId'
+      security:
+      - sessionCookie: []
+    post:
+      operationId: createIntegration
+      summary: Create integration.
+      responses:
+        '201':
+          description: Integration created
+      parameters:
+      - $ref: '#/components/parameters/OrgId'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - providerKey
+              - displayName
+              properties:
+                providerKey:
+                  type: string
+                displayName:
+                  type: string
+      security:
+      - sessionCookie: []
+  /organizations/{orgId}/integrations/{integrationId}:
+    get:
+      operationId: getIntegration
+      summary: Get integration detail.
+      responses:
+        '200':
+          description: Successful response
+      parameters:
+      - $ref: '#/components/parameters/OrgId'
+      - name: integrationId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      security:
+      - sessionCookie: []
+  /organizations/{orgId}/integrations/{integrationId}/sources:
+    post:
+      operationId: createContractSource
+      summary: Register a supported contract source.
+      responses:
+        '201':
+          description: Source configured
+        '422':
+          description: Source configuration invalid or unsupported
+      parameters:
+      - $ref: '#/components/parameters/OrgId'
+      - name: integrationId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - sourceType
+              - displayName
+              properties:
+                sourceType:
+                  type: string
+                  enum:
+                  - upload
+                  - github_file
+                  - approved_https
+                displayName:
+                  type: string
+                sourceReference:
+                  type: string
+      security:
+      - sessionCookie: []
+  /organizations/{orgId}/contract-sources/{sourceId}/sync:
+    post:
+      operationId: requestContractSync
+      summary: Request source synchronization.
+      responses:
+        '202':
+          description: Sync queued
+        '409':
+          description: Conflicting request
+      parameters:
+      - $ref: '#/components/parameters/OrgId'
+      - name: sourceId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/IdempotencyKey'
+      security:
+      - sessionCookie: []
+  /organizations/{orgId}/contract-sources/{sourceId}/versions:
+    get:
+      operationId: listContractVersions
+      summary: List observed contract versions.
+      responses:
+        '200':
+          description: Successful response
+      parameters:
+      - $ref: '#/components/parameters/OrgId'
+      - name: sourceId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      security:
+      - sessionCookie: []
+  /organizations/{orgId}/changes:
+    get:
+      operationId: listChanges
+      summary: List changes with cursor pagination and filters.
+      responses:
+        '200':
+          description: Successful response
+      parameters:
+      - $ref: '#/components/parameters/OrgId'
+      - name: cursor
+        in: query
+        schema:
+          type: string
+      - name: limit
+        in: query
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 25
+      - name: severity
+        in: query
+        schema:
+          type: string
+      - name: confidence
+        in: query
+        schema:
+          type: string
+      - name: state
+        in: query
+        schema:
+          type: string
+      security:
+      - sessionCookie: []
+  /organizations/{orgId}/changes/{changeId}:
+    get:
+      operationId: getChangeDetail
+      summary: Get contract diff and evidence graph fragment.
+      responses:
+        '200':
+          description: Change detail
+        '404':
+          description: Not found or not authorized
+      parameters:
+      - $ref: '#/components/parameters/OrgId'
+      - $ref: '#/components/parameters/ChangeId'
+      security:
+      - sessionCookie: []
+  /organizations/{orgId}/analysis-runs:
+    post:
+      operationId: createAnalysisRun
+      summary: Create an analysis run for a repository and contract pair.
+      responses:
+        '202':
+          description: Analysis accepted
+        '409':
+          description: Equivalent run already active
+      parameters:
+      - $ref: '#/components/parameters/OrgId'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - repositoryId
+              - baseContractVersionId
+              - candidateContractVersionId
+              - commitSha
+              properties:
+                repositoryId:
+                  type: string
+                  format: uuid
+                baseContractVersionId:
+                  type: string
+                  format: uuid
+                candidateContractVersionId:
+                  type: string
+                  format: uuid
+                commitSha:
+                  type: string
+                  pattern: ^[0-9a-f]{40}$
+      security:
+      - sessionCookie: []
+  /organizations/{orgId}/analysis-runs/{runId}:
+    get:
+      operationId: getAnalysisRun
+      summary: Get analysis run status.
+      responses:
+        '200':
+          description: Successful response
+      parameters:
+      - $ref: '#/components/parameters/OrgId'
+      - name: runId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      security:
+      - sessionCookie: []
+  /organizations/{orgId}/analysis-runs/{runId}/report:
+    get:
+      operationId: getAnalysisReport
+      summary: Get validated analysis report.
+      responses:
+        '200':
+          description: Successful response
+      parameters:
+      - $ref: '#/components/parameters/OrgId'
+      - name: runId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      security:
+      - sessionCookie: []
+  /organizations/{orgId}/analysis-reports:
+    post:
+      operationId: ingestAnalysisReport
+      summary: Ingest minimized report from trusted customer CI.
+      responses:
+        '202':
+          description: Report accepted for validation
+        '409':
+          description: Duplicate/conflicting report
+        '422':
+          description: Schema or provenance invalid
+      security:
+      - githubActionsOidc: []
+      parameters:
+      - $ref: '#/components/parameters/OrgId'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: ./analysis-report.schema.json
+  /ci/identity/validate:
+    post:
+      operationId: validateCiIdentity
+      summary: Optional diagnostic validation of a GitHub Actions OIDC token; never returns reusable credentials.
+      responses:
+        '200':
+          description: Identity claims accepted/rejected with safe diagnostics
+        '401':
+          description: OIDC token invalid
+      security:
+      - githubActionsOidc: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - organizationId
+              - repositoryId
+              properties:
+                organizationId:
+                  type: string
+                  format: uuid
+                repositoryId:
+                  type: string
+                  format: uuid
+  /organizations/{orgId}/changes/{changeId}/migration-proposals:
+    post:
+      operationId: requestMigrationProposal
+      summary: Request a bounded migration proposal.
+      responses:
+        '202':
+          description: Proposal queued
+        '409':
+          description: Policy or evidence prevents proposal
+      parameters:
+      - $ref: '#/components/parameters/OrgId'
+      - $ref: '#/components/parameters/ChangeId'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                repositoryId:
+                  type: string
+                  format: uuid
+                allowedPaths:
+                  type: array
+                  items:
+                    type: string
+      security:
+      - sessionCookie: []
+  /organizations/{orgId}/migration-proposals/{proposalId}:
+    get:
+      operationId: getMigrationProposal
+      summary: Get proposal, patch validation and PR state.
+      responses:
+        '200':
+          description: Successful response
+      parameters:
+      - $ref: '#/components/parameters/OrgId'
+      - name: proposalId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      security:
+      - sessionCookie: []
+  /organizations/{orgId}/migration-proposals/{proposalId}/approve-pr:
+    post:
+      operationId: approveDraftPrCreation
+      summary: Explicitly approve creation of a draft PR.
+      responses:
+        '202':
+          description: PR creation queued
+        '409':
+          description: Proposal is stale or no longer eligible
+      parameters:
+      - $ref: '#/components/parameters/OrgId'
+      - name: proposalId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - baseCommitSha
+              properties:
+                baseCommitSha:
+                  type: string
+                  pattern: ^[0-9a-f]{40}$
+                acknowledgeWriteScope:
+                  type: boolean
+                  const: true
+      security:
+      - sessionCookie: []
+  /organizations/{orgId}/migration-proposals/{proposalId}/verification:
+    get:
+      operationId: getProposalVerification
+      summary: Get verification runs associated with proposal.
+      responses:
+        '200':
+          description: Successful response
+      parameters:
+      - $ref: '#/components/parameters/OrgId'
+      - name: proposalId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      security:
+      - sessionCookie: []
+  /webhooks/github:
+    post:
+      operationId: receiveGitHubWebhook
+      summary: Receive signed GitHub webhook delivery.
+      responses:
+        '202':
+          description: Durably accepted
+        '401':
+          description: Signature invalid
+        '409':
+          description: Duplicate delivery acknowledged
+      security: []
+      parameters:
+      - name: X-Hub-Signature-256
+        in: header
+        required: true
+        schema:
+          type: string
+      - name: X-GitHub-Delivery
+        in: header
+        required: true
+        schema:
+          type: string
+      - name: X-GitHub-Event
+        in: header
+        required: true
+        schema:
+          type: string
+  /health/live:
+    get:
+      operationId: liveness
+      summary: Process liveness probe.
+      responses:
+        '200':
+          description: Process alive
+      security: []
+  /health/ready:
+    get:
+      operationId: readiness
+      summary: Dependency readiness probe.
+      responses:
+        '200':
+          description: Required dependencies ready
+        '503':
+          description: A required dependency is unavailable
+      security: []
+components:
+  securitySchemes:
+    sessionCookie:
+      type: apiKey
+      in: cookie
+      name: parallax_session
+    githubActionsOidc:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: GitHub Actions OIDC ID token; validate issuer, audience, subject, repository identity, workflow
+        identity, ref, SHA and expiry against a pre-registered trusted workflow.
+  parameters:
+    OrgId:
+      name: orgId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    RepositoryId:
+      name: repositoryId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    ChangeId:
+      name: changeId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      schema:
+        type: string
+        minLength: 8
+        maxLength: 128
+  schemas:
+    ErrorEnvelope:
+      type: object
+      required:
+      - error
+      properties:
+        error:
+          type: object
+          required:
+          - code
+          - message
+          - correlationId
+          properties:
+            code:
+              type: string
+            message:
+              type: string
+            correlationId:
+              type: string
+            details:
+              type: array
+              items:
+                type: object
+    Organization:
+      type: object
+      required:
+      - id
+      - name
+      - slug
+      - role
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        slug:
+          type: string
+        role:
+          type: string
+          enum:
+          - owner
+          - admin
+          - member
+          - viewer
+    Integration:
+      type: object
+      required:
+      - id
+      - providerKey
+      - displayName
+      - status
+      properties:
+        id:
+          type: string
+          format: uuid
+        providerKey:
+          type: string
+        displayName:
+          type: string
+        status:
+          type: string
+          enum:
+          - active
+          - disabled
+          - unsupported
+    ContractSource:
+      type: object
+      required:
+      - id
+      - integrationId
+      - sourceType
+      - displayName
+      - status
+      properties:
+        id:
+          type: string
+          format: uuid
+        integrationId:
+          type: string
+          format: uuid
+        sourceType:
+          type: string
+          enum:
+          - upload
+          - github_file
+          - approved_https
+        displayName:
+          type: string
+        status:
+          type: string
+          enum:
+          - configured
+          - syncing
+          - current
+          - stale
+          - failed
+          - unsupported
+          - disabled
+    AnalysisReportReceipt:
+      type: object
+      required:
+      - reportId
+      - status
+      properties:
+        reportId:
+          type: string
+        status:
+          type: string
+          enum:
+          - accepted
+          - duplicate
+          - rejected
+        analysisRunId:
+          type: string
+          format: uuid
+    Health:
+      type: object
+      required:
+      - status
+      properties:
+        status:
+          type: string
+          enum:
+          - ok
+          - not_ready
+        checks:
+          type: object
+          additionalProperties:
+            type: string
+  responses:
+    Unauthorized:
+      description: Authentication required
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorEnvelope'
+    ForbiddenOrNotFound:
+      description: Not authorized or resource is outside tenant scope
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorEnvelope'
+    ValidationError:
+      description: Invalid or unsupported request
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorEnvelope'

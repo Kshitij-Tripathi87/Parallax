@@ -1,0 +1,22 @@
+{
+  "name": "@parallax/cli",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "bin": { "parallax": "./src/index.ts" },
+  "scripts": {
+    "build": "tsc --project tsconfig.json",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "@apidevtools/openapi-schemas": "2.1.0",
+    "ajv": "^8.17.1",
+    "ajv-draft-04": "^1.0.0",
+    "ajv-formats": "^3.0.1",
+    "yaml": "^2.8.1"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "typescript": "^6.0.0"
+  }
+}

@@ -1,0 +1,25 @@
+flowchart LR
+  DEV[Developer / Platform Engineer]
+  GH[GitHub + Customer Repository]
+  CLI[Parallax CLI]
+  CI[Customer-controlled GitHub Actions]
+  WEB[Parallax Console]
+  API[Parallax Control Plane API]
+  DB[(PostgreSQL)]
+  OBJ[(Private Object Storage)]
+  WORKER[Parallax Worker]
+  MODEL[Optional LLM Provider]
+
+  DEV --> CLI
+  GH --> CI
+  CLI --> CI
+  CI -->|Explicit sanitized report| API
+  DEV --> WEB
+  WEB --> API
+  API --> DB
+  API --> OBJ
+  API --> WORKER
+  WORKER --> DB
+  WORKER --> OBJ
+  WORKER -->|Bounded proposal context only| MODEL
+  WORKER --> GH

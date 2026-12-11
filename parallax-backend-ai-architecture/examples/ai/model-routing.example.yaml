@@ -1,0 +1,65 @@
+version: 1
+provider: openai
+# Provider account must have access to these exact model IDs. Pin or revise only through the model release process.
+profiles:
+  short_classification:
+    enabled: false # Enable only after task-specific evaluation and account capability checks.
+    model: gpt-6-luna
+    reasoning_effort: low
+    max_output_tokens: 500
+    timeout_ms: 8000
+    retries: 0
+    source_context: false
+    tools: false
+    authority: non_authoritative_label_only
+  change_explanation:
+    model: gpt-6.2-sol
+    reasoning_effort: medium
+    max_output_tokens: 1400
+    timeout_ms: 20000
+    retries: 1
+    source_context: false
+  impact_narrative:
+    model: gpt-6.2-sol
+    reasoning_effort: medium
+    max_output_tokens: 1800
+    timeout_ms: 25000
+    retries: 1
+    source_context: false
+  evidence_qa:
+    model: gpt-6.2-sol
+    reasoning_effort: medium
+    max_output_tokens: 2200
+    timeout_ms: 25000
+    retries: 1
+    source_context: policy_controlled
+  migration_plan:
+    model: gpt-6.2-astra
+    reasoning_effort: high
+    max_output_tokens: 4000
+    timeout_ms: 60000
+    retries: 1
+    source_context: policy_controlled
+  patch_proposal:
+    model: gpt-6.2-astra
+    reasoning_effort: high
+    max_output_tokens: 6000
+    timeout_ms: 90000
+    retries: 0
+    source_context: policy_controlled
+  verification_summary:
+    model: gpt-6.2-sol
+    reasoning_effort: low
+    max_output_tokens: 1200
+    timeout_ms: 20000
+    retries: 1
+    source_context: false
+limits:
+  max_tool_rounds: 3
+  max_tool_calls_per_task: 6
+  max_source_bytes_per_task: 24000
+  max_patch_bytes: 100000
+  max_files_per_patch: 20
+  max_changed_lines_per_patch: 800
+  store_provider_state: false
+  cache_ttl_seconds: 900

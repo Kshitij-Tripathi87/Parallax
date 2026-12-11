@@ -1,0 +1,69 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://parallax.invalid/schemas/config/v1",
+  "title": "Parallax CLI Configuration",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "project", "contracts", "analysis", "output"],
+  "properties": {
+    "schemaVersion": { "const": 1 },
+    "project": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "repositoryRoot"],
+      "properties": {
+        "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "repositoryRoot": { "type": "string", "default": "." },
+        "tsconfig": { "type": "string", "default": "tsconfig.json" }
+      }
+    },
+    "contracts": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "provider", "baseline", "candidate", "adapterId"],
+        "properties": {
+          "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9._-]{1,80}$" },
+          "provider": { "type": "string", "minLength": 1 },
+          "baseline": { "type": "string", "minLength": 1 },
+          "candidate": { "type": "string", "minLength": 1 },
+          "adapterId": { "type": "string", "minLength": 1 },
+          "sourceUrl": { "type": "string", "format": "uri", "description": "Metadata only in local mode; fetching requires an explicit approved source workflow." }
+        }
+      }
+    },
+    "analysis": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["includeTests", "allowExternalRefs", "maxFiles", "maxFileBytes"],
+      "properties": {
+        "includeTests": { "type": "boolean", "default": true },
+        "allowExternalRefs": { "const": false, "description": "External references are disabled in local alpha." },
+        "maxFiles": { "type": "integer", "minimum": 1, "maximum": 200000, "default": 20000 },
+        "maxFileBytes": { "type": "integer", "minimum": 1024, "maximum": 10485760, "default": 2097152 },
+        "exclude": { "type": "array", "items": { "type": "string" }, "default": ["node_modules/**", "dist/**", "build/**", "coverage/**", ".git/**"] }
+      }
+    },
+    "policy": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "failOnStructuralSeverity": { "enum": ["critical", "high", "medium", "low", "none"], "default": "high" },
+        "failOnConfirmedImpact": { "type": "boolean", "default": false },
+        "failOnUnresolvedImpact": { "type": "boolean", "default": false },
+        "requireTestsForConfirmed": { "type": "boolean", "default": false }
+      }
+    },
+    "output": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["directory", "format"],
+      "properties": {
+        "directory": { "type": "string", "default": ".parallax/reports" },
+        "format": { "enum": ["json", "markdown", "sarif"], "default": "json" },
+        "redactAbsolutePaths": { "type": "boolean", "default": true }
+      }
+    }
+  }
+}

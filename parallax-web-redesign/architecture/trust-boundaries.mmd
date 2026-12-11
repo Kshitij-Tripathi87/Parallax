@@ -1,0 +1,20 @@
+flowchart LR
+  subgraph Customer[Customer Trust Boundary]
+    Repo[Private Repository]
+    CLI[Parallax CLI]
+    Runner[Customer GitHub Actions Runner]
+    Tests[Customer Test Commands]
+    Repo --> CLI --> Runner --> Tests
+  end
+  subgraph Cloud[Parallax Cloud Boundary]
+    Control[Control Plane]
+    Store[(Tenant Data + Contracts + Evidence)]
+    Queue[Durable Jobs]
+    Control --> Store
+    Control --> Queue
+    Queue --> Store
+  end
+  Runner -->|Opt-in minimized report| Control
+  Control -->|PR metadata / dispatch| GitHub[GitHub APIs]
+  GitHub -->|Webhook| Control
+  Repo -. no implicit source upload .-> Cloud

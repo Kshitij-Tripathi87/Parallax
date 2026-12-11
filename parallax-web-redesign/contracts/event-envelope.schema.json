@@ -1,0 +1,20 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://parallax.invalid/schemas/event-envelope/v1",
+  "title": "Parallax Domain Event Envelope",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["eventId", "eventType", "schemaVersion", "occurredAt", "organizationId", "correlationId", "idempotencyKey", "payload"],
+  "properties": {
+    "eventId": { "type": "string" },
+    "eventType": { "type": "string", "pattern": "^parallax\\.[a-z0-9_.-]+$" },
+    "schemaVersion": { "type": "integer", "minimum": 1 },
+    "occurredAt": { "type": "string", "format": "date-time" },
+    "organizationId": { "type": "string" },
+    "actor": { "type": ["object", "null"] },
+    "correlationId": { "type": "string" },
+    "idempotencyKey": { "type": "string" },
+    "payload": { "type": "object" },
+    "traceparent": { "type": ["string", "null"] }
+  }
+}

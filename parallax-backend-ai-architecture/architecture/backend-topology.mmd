@@ -1,0 +1,17 @@
+flowchart TB
+  Browser[Browser / Parallax Console] --> Edge[WAF + TLS ingress]
+  Edge --> Web[Next.js web]
+  Edge --> API[Fastify API]
+  Web --> API
+  API --> DB[(PostgreSQL 18)]
+  API --> Obj[(Private object storage)]
+  API --> GH[GitHub App API]
+  DB --> Q[pg-boss queues]
+  Q --> Worker[Node worker pools]
+  Worker --> DB
+  Worker --> Obj
+  Worker --> GH
+  Worker --> LLM[Approved AI provider]
+  GH -->|HMAC webhook| API
+  Runner[Customer GitHub Actions / local CLI] -->|OIDC + sanitized report| API
+  Runner -->|Build and test in customer boundary| Repo[Customer repository]

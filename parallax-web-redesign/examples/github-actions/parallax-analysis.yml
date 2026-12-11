@@ -1,0 +1,43 @@
+# TEMPLATE ONLY — replace every placeholder and pin all external actions to a
+# reviewed full commit SHA before enabling. This is not a ready-to-run workflow.
+name: Parallax analysis
+
+on:
+  workflow_dispatch:
+  pull_request:
+    types: [opened, synchronize, reopened]
+
+permissions:
+  contents: read
+  pull-requests: read
+  checks: read
+
+jobs:
+  parallax:
+    # Do not run on untrusted forks with access to secrets or privileged tokens.
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout exact commit
+        uses: actions/checkout@<REVIEWED_FULL_COMMIT_SHA>
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Set up Node.js
+        uses: actions/setup-node@<REVIEWED_FULL_COMMIT_SHA>
+        with:
+          node-version: '26'
+      - name: Install pinned Parallax CLI
+        run: npm install --global @parallax/cli@<PINNED_VERSION>
+      - name: Run local analysis
+        run: >-
+          parallax analyze
+          --repo .
+          --config parallax.config.json
+          --format json
+          --output .parallax/reports/analysis.json
+      - name: Upload analysis artifact
+        uses: actions/upload-artifact@<REVIEWED_FULL_COMMIT_SHA>
+        with:
+          name: parallax-analysis
+          path: .parallax/reports/analysis.json
+          if-no-files-found: error
