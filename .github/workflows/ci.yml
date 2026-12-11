@@ -17,6 +17,8 @@ jobs:
           node-version-file: .node-version
           cache: npm
       - run: npm ci --ignore-scripts
+      - name: Run hermetic sign-in and explanation mock rehearsal
+        run: npm run rehearse:local-mocks
       - run: npm run test:matrix
         env:
           PARALLAX_MATRIX_OUTPUT: ${{ runner.temp }}/parallax-validation-matrix.json
