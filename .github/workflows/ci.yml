@@ -27,6 +27,9 @@ jobs:
           PARALLAX_TEST_DATABASE_URL: postgresql://mock.invalid/must-not-connect
           PARALLAX_DB_PASSWORD: fixture-only-strip-sentinel
           GOOGLE_APPLICATION_CREDENTIALS: /tmp/fixture-only-sentinel
+          AWS_SESSION_TOKEN: fixture-only-strip-sentinel
+          PARALLAX_REHEARSAL_UNKNOWN_TOKEN: fixture-only-strip-sentinel
+          NODE_OPTIONS: --no-warnings
           HTTPS_PROXY: http://127.0.0.1:9
         run: npm run rehearse:local-mocks
       - run: npm run test:matrix

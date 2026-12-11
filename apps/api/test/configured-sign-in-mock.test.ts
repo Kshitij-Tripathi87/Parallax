@@ -14,7 +14,8 @@ if (process.env.PARALLAX_LOCAL_MOCK_REHEARSAL === '1') {
     'PARALLAX_BROWSER_OIDC_CLIENT_SECRET', 'PARALLAX_BROWSER_OIDC_STATE_KEY',
     'PARALLAX_DATABASE_URL', 'PARALLAX_WORKER_DATABASE_URL', 'PARALLAX_TEST_DATABASE_URL',
     'PARALLAX_DB_PASSWORD', 'GOOGLE_APPLICATION_CREDENTIALS',
-    'GITHUB_TOKEN', 'GH_TOKEN', 'HTTPS_PROXY', 'HTTP_PROXY',
+    'GITHUB_TOKEN', 'GH_TOKEN', 'AWS_SESSION_TOKEN', 'PARALLAX_REHEARSAL_UNKNOWN_TOKEN',
+    'NODE_OPTIONS', 'NODE_PATH', 'HTTPS_PROXY', 'HTTP_PROXY',
   ]) assert.equal(process.env[name], undefined, name + ' must not reach the rehearsal process');
 }
 
@@ -28,12 +29,16 @@ test('mock OIDC issuer completes configuredSignIn code exchange, JWKS verificati
   const subject = 'local-mock-user';
   const kid = 'parallax-local-mock-rsa-1';
   const { publicKey, privateKey } = await generateKeyPair('RS256');
+  const { privateKey: unexpectedKey } = await generateKeyPair('RS256');
   const publicJwk = { ...(await exportJWK(publicKey)), kid, alg: 'RS256', use: 'sig' };
   const keySet = { keys: [publicJwk] };
   const stateKey = randomBytes(32);
   const issued: Array<{ issuer: string; subject: string; digest: string }> = [];
   let expectedNonce = '';
   let expectedChallenge = '';
+  let expectedCode = 'mock-valid-code';
+  const invalidTokens = ['issuer', 'audience', 'subject', 'nonce', 'expiry', 'signature'] as const;
+  let invalidToken: typeof invalidTokens[number] | undefined;
   let tokenRequests = 0;
   let jwksRequests = 0;
 
@@ -63,6 +68,7 @@ test('mock OIDC issuer completes configuredSignIn code exchange, JWKS verificati
       assert.equal(init?.redirect, 'error');
       const form = new URLSearchParams(init?.body as URLSearchParams);
       assert.equal(form.get('grant_type'), 'authorization_code');
+      assert.equal(form.get('code'), expectedCode);
       assert.equal(form.get('client_id'), clientId);
       assert.equal(form.get('client_secret'), clientSecret);
       assert.equal(form.get('redirect_uri'), 'https://console.example.invalid/v1/auth/callback');
@@ -71,14 +77,17 @@ test('mock OIDC issuer completes configuredSignIn code exchange, JWKS verificati
       assert.equal(createHash('sha256').update(verifier!).digest('base64url'), expectedChallenge);
 
       const now = Math.floor(Date.now() / 1000);
-      const idToken = await new SignJWT({ nonce: expectedNonce })
+      const claims: Record<string, unknown> = {
+        nonce: invalidToken === 'nonce' ? 'different-nonce' : expectedNonce,
+        sub: invalidToken === 'subject' ? 7 : subject,
+      };
+      const idToken = await new SignJWT(claims)
         .setProtectedHeader({ alg: 'RS256', kid })
-        .setIssuer(issuer)
-        .setAudience(clientId)
-        .setSubject(subject)
+        .setIssuer(invalidToken === 'issuer' ? 'https://unexpected.example.invalid' : issuer)
+        .setAudience(invalidToken === 'audience' ? 'different-client' : clientId)
         .setIssuedAt(now)
-        .setExpirationTime(now + 120)
-        .sign(privateKey);
+        .setExpirationTime(invalidToken === 'expiry' ? now - 1 : now + 120)
+        .sign(invalidToken === 'signature' ? unexpectedKey : privateKey);
       return Response.json({ id_token: idToken });
     }
     assert.fail('Unexpected mock request: ' + url.href);
@@ -95,29 +104,30 @@ test('mock OIDC issuer completes configuredSignIn code exchange, JWKS verificati
   });
   t.after(() => app.close());
 
-  const start = await app.inject('/v1/auth/start');
-  assert.equal(start.statusCode, 302);
-  const authorization = new URL(start.headers.location!);
-  assert.equal(authorization.origin, issuer);
-  assert.equal(authorization.pathname, '/authorize');
-  assert.equal(authorization.searchParams.get('client_id'), clientId);
-  assert.equal(authorization.searchParams.get('redirect_uri'), 'https://console.example.invalid/v1/auth/callback');
-  assert.equal(authorization.searchParams.get('code_challenge_method'), 'S256');
-  expectedNonce = authorization.searchParams.get('nonce') ?? '';
-  expectedChallenge = authorization.searchParams.get('code_challenge') ?? '';
-  assert.match(expectedNonce, /^[A-Za-z0-9_-]{43}$/u);
-  assert.match(expectedChallenge, /^[A-Za-z0-9_-]{43}$/u);
+  async function exchange() {
+    const start = await app.inject('/v1/auth/start');
+    assert.equal(start.statusCode, 302);
+    const authorization = new URL(start.headers.location!);
+    assert.equal(authorization.origin, issuer);
+    assert.equal(authorization.pathname, '/authorize');
+    assert.equal(authorization.searchParams.get('client_id'), clientId);
+    assert.equal(authorization.searchParams.get('redirect_uri'), 'https://console.example.invalid/v1/auth/callback');
+    assert.equal(authorization.searchParams.get('code_challenge_method'), 'S256');
+    expectedNonce = authorization.searchParams.get('nonce') ?? '';
+    expectedChallenge = authorization.searchParams.get('code_challenge') ?? '';
+    assert.match(expectedNonce, /^[A-Za-z0-9_-]{43}$/u);
+    assert.match(expectedChallenge, /^[A-Za-z0-9_-]{43}$/u);
+    const state = authorization.searchParams.get('state');
+    assert.ok(state);
+    assert.match(state, /^[A-Za-z0-9_-]{43}$/u);
+    const startCookies = start.headers['set-cookie'];
+    const startCookie = (Array.isArray(startCookies) ? startCookies[0] : String(startCookies)).split(';')[0];
+    assert.match(String(startCookies), /Secure; HttpOnly; SameSite=Lax/u);
+    const query = new URLSearchParams({ code: expectedCode, state });
+    return app.inject({ url: '/v1/auth/callback?' + query, headers: { cookie: startCookie } });
+  }
 
-  const state = authorization.searchParams.get('state');
-  assert.match(state ?? '', /^[A-Za-z0-9_-]{43}$/u);
-  const startCookies = start.headers['set-cookie'];
-  const startCookie = (Array.isArray(startCookies) ? startCookies[0] : String(startCookies)).split(';')[0];
-  assert.match(String(startCookies), /Secure; HttpOnly; SameSite=Lax/u);
-
-  const callback = await app.inject({
-    url: '/v1/auth/callback?code=mock-one-time-code&state=' + encodeURIComponent(state!),
-    headers: { cookie: startCookie },
-  });
+  const callback = await exchange();
   assert.equal(callback.statusCode, 303, callback.body);
   assert.equal(callback.headers.location, '/evidence');
   assert.equal(tokenRequests, 1);
@@ -132,5 +142,18 @@ test('mock OIDC issuer completes configuredSignIn code exchange, JWKS verificati
   const cookies = Array.isArray(callbackCookies) ? callbackCookies : [String(callbackCookies)];
   assert.match(cookies[0], /^__Host-parallax-login=;.*Max-Age=0/u);
   assert.match(cookies[1], /^__Host-parallax-session=[A-Za-z0-9_-]{43}; Path=\/; Secure; HttpOnly; SameSite=Lax; Max-Age=28800$/u);
+  const session = cookies[1].split(';', 1)[0].slice('__Host-parallax-session='.length);
+  assert.equal(issued[0].digest, createHash('sha256').update(session).digest('hex'));
   assert.doesNotMatch(JSON.stringify(callback.headers), new RegExp(clientSecret, 'u'));
+
+  for (const rejected of invalidTokens) {
+    invalidToken = rejected;
+    expectedCode = 'mock-invalid-' + rejected;
+    const response = await exchange();
+    assert.equal(response.statusCode, 401, rejected + ' must reject session issuance');
+    assert.equal(response.json().error.code, 'SIGN_IN_FAILED');
+    assert.doesNotMatch(String(response.headers['set-cookie']), /__Host-parallax-session/u);
+  }
+  assert.equal(tokenRequests, 1 + invalidTokens.length);
+  assert.equal(issued.length, 1);
 });
