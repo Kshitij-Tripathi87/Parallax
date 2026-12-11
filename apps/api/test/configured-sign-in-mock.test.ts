@@ -37,8 +37,6 @@ test('mock OIDC issuer completes configuredSignIn code exchange, JWKS verificati
     issuer, authorizeUrl, tokenUrl, keysUrl, clientId, clientSecret,
     publicOrigin: 'https://console.example.invalid', stateKey,
   };
-  const provider = configuredSignIn(pool, config);
-
   const fetchMock = t.mock.method(globalThis, 'fetch', async (input: string | URL | Request, init?: RequestInit) => {
     const url = input instanceof URL ? input : new URL(typeof input === 'string' ? input : input.url);
     assert.equal(url.origin, issuer, 'mock test must not call an external host');
@@ -74,6 +72,9 @@ test('mock OIDC issuer completes configuredSignIn code exchange, JWKS verificati
     assert.fail('Unexpected mock request: ' + url.href);
   });
 
+  // Create the remote JWKS resolver only after fetch is mocked. jose captures
+  // the fetch implementation when createRemoteJWKSet is constructed.
+  const provider = configuredSignIn(pool, config);
   const app = createApi({
     ready: async () => true,
     signIn: provider,
