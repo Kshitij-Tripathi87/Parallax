@@ -83,6 +83,32 @@ test('PAR-EG-126-007 renders a generic service error without leaking upstream de
   assert.doesNotMatch(html, /fixture internal failure/u);
 });
 
+test('only local Compose mode permits the fixed internal HTTP API address', async t => {
+  const previous = { PARALLAX_LOCAL_COMPOSE: process.env.PARALLAX_LOCAL_COMPOSE, PARALLAX_API_URL: process.env.PARALLAX_API_URL };
+  t.after(() => {
+    for (const [key, value] of Object.entries(previous)) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+  });
+  const fetchApi = t.mock.method(globalThis, 'fetch', async endpoint => {
+    assert.equal(endpoint.origin, 'http://api:3001');
+    return Response.json({ state: 'pending' });
+  });
+  const page = async () => renderToStaticMarkup(await EvidencePage({ searchParams: Promise.resolve({ org: id, repo: id, change: id }) }));
+  process.env.PARALLAX_API_URL = 'http://api:3001';
+  delete process.env.PARALLAX_LOCAL_COMPOSE;
+  assert.match(await page(), /The evidence service could not be reached/u);
+  assert.equal(fetchApi.mock.callCount(), 0);
+
+  process.env.PARALLAX_LOCAL_COMPOSE = 'true';
+  assert.match(await page(), /Analysis is pending/u);
+  assert.equal(fetchApi.mock.callCount(), 1);
+  process.env.PARALLAX_API_URL = 'http://api:3002';
+  assert.match(await page(), /The evidence service could not be reached/u);
+  assert.equal(fetchApi.mock.callCount(), 1);
+});
+
 test('PAR-EG-X-006 fixture labels appear in change impact, mapped paths and provenance', async t => {
   const responses = [];
   for (const mode of ['synthetic_fixture', 'hosted_verified']) {

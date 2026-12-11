@@ -30,6 +30,7 @@ export default async function EvidencePage({ searchParams }: { searchParams: Pro
   const selected = fields.map(field => typeof params[field] === 'string' ? params[field] as string : '');
   const [org, repo, change] = selected;
   const prefix = process.env.PARALLAX_API_URL;
+  const localCompose = process.env.PARALLAX_LOCAL_COMPOSE === 'true';
   const cursor = typeof params.cursor === 'string' && /^sha256:[a-f0-9]{64}$/u.test(params.cursor) ? params.cursor : null;
   let assessment: ReadyImpact | null = null;
   let evidence: EvidencePage | null = null;
@@ -39,12 +40,13 @@ export default async function EvidencePage({ searchParams }: { searchParams: Pro
   else if (selected.every(value => uuid.test(value))) {
     const session = (await cookies()).get('__Host-parallax-session')?.value;
     if (!session || !/^[A-Za-z0-9_-]{43}$/u.test(session)) {
-      status = 'Sign in to view this change.';
+      status = localCompose ? 'Sign-in is disabled in the local Compose stack.' : 'Sign in to view this change.';
     } else {
       try {
         const base = new URL(prefix);
-        if (base.username || base.password || base.protocol !== 'https:' &&
-          (base.protocol !== 'http:' || !['localhost', '127.0.0.1'].includes(base.hostname))) throw new Error();
+        const internalApi = localCompose && base.href === 'http://api:3001/';
+        const loopbackApi = base.protocol === 'http:' && ['localhost', '127.0.0.1'].includes(base.hostname);
+        if (base.username || base.password || !(base.protocol === 'https:' || internalApi || loopbackApi)) throw new Error();
         const path = `/v1/organizations/${org}/repositories/${repo}/changes/${change}`;
         const request = (url: string) => fetch(new URL(url, base), {
           cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(4500),
@@ -90,7 +92,7 @@ export default async function EvidencePage({ searchParams }: { searchParams: Pro
       </form>
       {status && <p role="status">{status}</p>}
       {['Sign in to view this change.', 'Your session has expired. Sign in again.'].includes(status) &&
-        process.env.PARALLAX_BROWSER_SIGN_IN === 'enabled' && <a href="/v1/auth/start">Sign in</a>}
+        !localCompose && process.env.PARALLAX_BROWSER_SIGN_IN === 'enabled' && <a href="/v1/auth/start">Sign in</a>}
       {assessment && (
         <section aria-labelledby="assessment-heading">
           <h2 id="assessment-heading">Impact assessment</h2>

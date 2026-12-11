@@ -102,3 +102,25 @@ jobs:
         with:
           name: parallax-validation-native
           path: ${{ runner.temp }}/parallax-validation-native.json
+  local-compose:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        with:
+          persist-credentials: false
+      - name: Rehearse full local application startup
+        run: |
+          set -euo pipefail
+          export PARALLAX_LOCAL_DB_ADMIN_PASSWORD="$(openssl rand -hex 24)"
+          export PARALLAX_LOCAL_DB_API_PASSWORD="$(openssl rand -hex 24)"
+          export PARALLAX_LOCAL_DB_WORKER_PASSWORD="$(openssl rand -hex 24)"
+          compose() { docker compose -f infra/compose.app.yaml "$@"; }
+          trap 'compose down --volumes' EXIT
+          compose config --quiet
+          compose up --build --wait --wait-timeout 120
+          curl --fail --silent http://127.0.0.1:3001/v1/health/ready
+          curl --fail --silent --output /dev/null http://127.0.0.1:3000/
+          test "$(curl --silent --output /dev/null --write-out '%{http_code}' http://127.0.0.1:3001/v1/auth/start)" = 404
+          test "$(curl --silent --output /dev/null --write-out '%{http_code}' -X POST -H 'Authorization: Bearer local-fixture' http://127.0.0.1:3001/v1/organizations/10000000-0000-4000-8000-000000000001/analysis-reports)" = 401
+          compose run --rm --no-deps bootstrap

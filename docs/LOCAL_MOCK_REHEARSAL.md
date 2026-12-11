@@ -18,7 +18,7 @@ The existing infra/compose.yaml is the provider-neutral local infrastructure bas
 - The database password is supplied through the operator's local shell environment; there is no committed password.
 - No cloud-specific networking, secret manager, IAM identity, DNS record, load balancer, or managed database is required.
 
-The CI database job parses this Compose file with a throwaway config-only password; it does not start this local service. The API, worker and Next.js console are still workspace applications, not Compose-built application images. For this checkpoint, do not invent Dockerfiles or container entrypoints merely to make the Compose file look like a full production stack. Run application code through the pinned npm workspace when needed. The local authentication and explanation rehearsal below uses Fastify injection and mocked provider transport; it does not require an API process, an identity-provider container, a model container, or a database.
+The CI database job parses this PostgreSQL-only Compose file with a throwaway config-only password. The separately documented [local application stack](LOCAL_APPLICATION_COMPOSE.md) runs the API, worker and console with its own database volume. The authentication and explanation rehearsal below uses Fastify injection and mocked provider transport. It runs independently of either Compose project.
 
 The test doubles exercise the actual sign-in route and configured OIDC adapter, as well as the actual explanation validator and OpenAI Responses adapter. The OIDC mock signs a short-lived ID token with an ephemeral RSA key and serves its JWKS from an intercepted fetch. The Responses mock intercepts the worker's fetch and returns fixture JSON. Neither mock binds a public port or makes an outbound request.
 
@@ -179,7 +179,7 @@ The CI database job already supplies a disposable native PostgreSQL service and 
 
 If you want to inspect the visual console independently, you can run the existing Next.js development server. It may show the current illustrative/demo state when the live API and browser identity configuration are absent. Do not interpret the demo view as authenticated staging behavior.
 
-The API and worker are not included as Compose services in this checkpoint. Starting them requires a migrated disposable database, the restricted runtime roles, the worker queue schema, trusted test identities and an explicitly configured local data set. Do not bypass readiness checks or grant superuser privileges to make startup succeed.
+The [local application stack](LOCAL_APPLICATION_COMPOSE.md) builds the services and initializes its own database, restricted runtime roles and queue. Use the mock rehearsal for sign-in and explanation coverage.
 
 ## 10. Cleanup
 
