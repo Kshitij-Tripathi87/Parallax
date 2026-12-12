@@ -132,7 +132,8 @@ export function assertFinalizedGraph(input: unknown, expectedContext: GraphConte
         (source.type !== 'property_reference' || target.type !== 'call_site' ||
           !['compiler_symbol', 'fixture'].includes(edge.evidenceClass))) throw new GraphError('GRAPH_INVALID_RELATION');
       if (edge.confidence === 'confirmed' && !relation.confirmed.includes(edge.evidenceClass)) throw new GraphError('GRAPH_INVALID_CONFIDENCE');
-      if (edge.type === 'VERIFIED_BY' && record.artifactKind !== 'ci_verification' ||
+      if (edge.type === 'VERIFIED_BY' && !(record.artifactKind === 'ci_verification' ||
+        (record.artifactKind === 'fixture' && context.mode === 'synthetic_fixture')) ||
         edge.type === 'MAPS_TO' && !['adapter_rule', 'fixture'].includes(edge.evidenceClass) ||
         edge.type === 'USES' && !(edge.evidenceClass === 'compiler_symbol' && record.artifactKind === 'sdk_declaration' ||
           edge.evidenceClass === 'fixture' && context.mode === 'synthetic_fixture')) {
