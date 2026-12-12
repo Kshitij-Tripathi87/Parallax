@@ -198,3 +198,11 @@ status and a bounded error classification. Authorization, cookies, response
 cookies and request bodies are redacted. Worker queue and outbox failures emit
 structured events with error class and a safe error code only; raw exception
 messages, connection strings, report contents and credentials are not logged.
+
+## Graph supersession edges
+
+`SUPERSEDES` now supports acyclic historical replacement relationships
+between nodes of the same type. The evidence graph validator rejects
+cross-type supersession and cycles; PostgreSQL persists the same relation
+through migration `0015_supersedes_edges.sql`. This is graph-history metadata,
+not an assertion that the newer node has been verified.
