@@ -12,7 +12,18 @@ const localCompose = process.env.PARALLAX_LOCAL_COMPOSE === 'true';
 const provider = localCompose ? undefined : configureProviderFromEnvironment(process.env);
 const boss = new PgBoss({ connectionString, migrate: false, max: 4 });
 const pool = new Pool({ connectionString, max: 4, statement_timeout: 10000, connectionTimeoutMillis: 3000 });
-boss.on('error', () => process.stderr.write('QUEUE_ERROR\n'));
+function logWorkerFailure(event: string, error: unknown): void {
+  const candidate = error && typeof error === 'object' ? error as { name?: unknown; code?: unknown } : {};
+  const errorName = typeof candidate.name === 'string' && /^[A-Za-z][A-Za-z0-9]{0,63}$/u.test(candidate.name)
+    ? candidate.name : 'UnknownError';
+  const errorCode = typeof candidate.code === 'string' && /^[A-Za-z0-9_.-]{1,64}$/u.test(candidate.code)
+    ? candidate.code : undefined;
+  process.stderr.write(JSON.stringify({
+    timestamp: new Date().toISOString(), level: 'error', event,
+    errorName, ...(errorCode ? { errorCode } : {}),
+  }) + String.fromCharCode(10));
+}
+boss.on('error', error => logWorkerFailure('worker_queue_error', error));
 let stop = false;
 let lastDispatch = 0;
 const health = localCompose ? createServer((request, response) => {
@@ -37,8 +48,8 @@ try {
     try {
       count = await dispatchOutbox(pool, boss);
       lastDispatch = Date.now();
-    } catch {
-      process.stderr.write('OUTBOX_DISPATCH_ERROR\n');
+    } catch (error) {
+      logWorkerFailure('worker_outbox_dispatch_failed', error);
     }
     if (!count && !stop) await new Promise(resolve => setTimeout(resolve, 1000));
   }

@@ -4,7 +4,7 @@ import { exportJWK, generateKeyPair, SignJWT, createLocalJWKSet } from 'jose';
 import { digest, nodeIdentity, provenanceIdentity, scopeIdentity, snapshotIdentity } from '@parallax/evidence-graph';
 import type { GraphContext, GraphSnapshot, NodeIdentity, ProvenanceInput } from '@parallax/evidence-contracts';
 import { createApi } from '../src/app.ts';
-import { createCiVerifier, type CiIdentity } from '../src/oidc.ts';
+import { CiIdentityUnavailable, createCiVerifier, type CiIdentity } from '../src/oidc.ts';
 import { type Submission } from '../src/intake.ts';
 
 const org = '10000000-0000-4000-8000-000000000001';
@@ -118,4 +118,51 @@ test('PAR-EG-X-009 intake rejects incomplete graphs before durable persistence',
   assert.equal((await app.inject({ ...request, headers: {}, payload: submission() })).statusCode, 401);
   assert.equal((await app.inject({ ...request, url: `/v1/organizations/${repo}/analysis-reports`, payload: submission() })).statusCode, 422);
   assert.equal(persisted, 1);
+});
+
+
+test('a transient JWKS fetch failure is typed as provider unavailability', async () => {
+  const { privateKey } = await generateKeyPair('RS256', { extractable: true });
+  const now = new Date(timestamp);
+  const seconds = now.getTime() / 1000;
+  const token = await new SignJWT({
+    repository_id: identity.repositoryId,
+    repository_owner_id: identity.ownerId,
+    repository: identity.repository,
+    workflow_ref: identity.workflowRef,
+    workflow_sha: identity.workflowSha,
+    ref: identity.ref,
+    sha: identity.commitSha,
+    run_id: identity.runId,
+    run_attempt: String(identity.runAttempt),
+  }).setProtectedHeader({ alg: 'RS256', kid: 'unavailable-jwks-key' })
+    .setIssuer('https://token.actions.githubusercontent.com').setAudience(identity.audience)
+    .setSubject(identity.subject).setIssuedAt(seconds - 5).setNotBefore(seconds - 5)
+    .setExpirationTime(seconds + 60).sign(privateKey);
+  const unavailableKeys = async () => { throw new TypeError('fetch failed'); };
+  const verify = createCiVerifier(identity.audience, unavailableKeys, now);
+  await assert.rejects(verify(token), error => error instanceof CiIdentityUnavailable);
+});
+
+test('an unknown JWKS key is not misreported as a provider outage', async () => {
+  const { privateKey } = await generateKeyPair('RS256', { extractable: true });
+  const now = new Date(timestamp);
+  const seconds = now.getTime() / 1000;
+  const token = await new SignJWT({
+    repository_id: identity.repositoryId,
+    repository_owner_id: identity.ownerId,
+    repository: identity.repository,
+    workflow_ref: identity.workflowRef,
+    workflow_sha: identity.workflowSha,
+    ref: identity.ref,
+    sha: identity.commitSha,
+    run_id: identity.runId,
+    run_attempt: String(identity.runAttempt),
+  }).setProtectedHeader({ alg: 'RS256', kid: 'unknown-key' })
+    .setIssuer('https://token.actions.githubusercontent.com').setAudience(identity.audience)
+    .setSubject(identity.subject).setIssuedAt(seconds - 5).setNotBefore(seconds - 5)
+    .setExpirationTime(seconds + 60).sign(privateKey);
+  const missingKey = async () => { throw new Error('JWKSNoMatchingKey'); };
+  const verify = createCiVerifier(identity.audience, missingKey, now);
+  await assert.rejects(verify(token), error => !(error instanceof CiIdentityUnavailable));
 });
