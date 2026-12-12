@@ -267,7 +267,7 @@ test('accepts acyclic SUPERSEDES edges between nodes of the same type', () => {
   input.nodes.push({
     key: 'previous-operation',
     node: { type: 'contract_operation', attributes: {
-      method: 'POST', path: '/v1/checkout/sessions', pointer: '/paths/~1v1~1checkout~1sessions/post',
+      method: 'POST', path: '/v1/checkout/sessions/legacy', pointer: '/paths/~1v1~1checkout~1sessions~1legacy/post',
     } },
     evidence,
   });
