@@ -2,12 +2,14 @@
 
 The root npm workspace contains the existing console, offline OpenAPI comparison CLI,
 Evidence Graph and local hosted-evidence components. Use Node.js 26.13.0 and npm 11.20.0
-for workspace checks.
+for workspace checks. `npm test` runs the complete validation matrix across the API,
+worker, console, CLI, evidence graph and impact engine, including browser tests and the
+3,164-case published inventory. `npm run test:matrix` remains available when you want
+to invoke that runner explicitly.
 
 ~~~sh
 npm ci --ignore-scripts
 npm test
-npm run test:matrix
 npm run build
 node cli/src/index.ts contract diff baseline.openapi.yaml candidate.openapi.yaml
 ~~~
