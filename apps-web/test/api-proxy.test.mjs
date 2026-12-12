@@ -85,3 +85,27 @@ test('the proxy returns a generic 502 when the API is unreachable', async t => {
   assert.equal(response.status, 502);
   assert.doesNotMatch(await response.text(), /fixture connection refused/u);
 });
+
+test('the proxy preserves OIDC redirects and every Set-Cookie header without following the redirect', async t => {
+  withEnvironment(t, { PARALLAX_API_URL: 'https://parallax.example.invalid', PARALLAX_LOCAL_COMPOSE: undefined });
+  const calls = [];
+  t.mock.method(globalThis, 'fetch', async (url, init) => {
+    calls.push({ url: String(url), init });
+    const headers = new Headers({ location: 'https://identity.example.invalid/authorize?client_id=local-fixture' });
+    headers.append('set-cookie', '__Host-parallax-state=state-a; Path=/; Secure; HttpOnly; SameSite=Lax');
+    headers.append('set-cookie', '__Host-parallax-nonce=nonce-a; Path=/; Secure; HttpOnly; SameSite=Lax');
+    return new Response(null, { status: 302, headers });
+  });
+
+  const response = await proxyApi(new Request('http://console.local/v1/auth/start'), ['auth', 'start']);
+
+  assert.equal(response.status, 302);
+  assert.equal(response.headers.get('location'), 'https://identity.example.invalid/authorize?client_id=local-fixture');
+  assert.deepEqual(response.headers.getSetCookie(), [
+    '__Host-parallax-state=state-a; Path=/; Secure; HttpOnly; SameSite=Lax',
+    '__Host-parallax-nonce=nonce-a; Path=/; Secure; HttpOnly; SameSite=Lax',
+  ]);
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].init.redirect, 'manual');
+  assert.equal(calls[0].url, 'https://parallax.example.invalid/v1/auth/start');
+});
