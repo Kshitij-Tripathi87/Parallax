@@ -285,7 +285,10 @@ test('PAR-EG-X-011 PAR-EG-X-012 PAR-EG-X-019 native PostgreSQL binds replay, rol
     const summary = await reads(query) as { digest: string };
     assert.equal(summary.digest, submission.snapshot.digest);
     const impact = await reads({ kind: 'impact', organizationId: org, repositoryId: repo, changeId, query: {},
-      cookie: query.cookie }) as { state: string; assessment?: { testCoverageState: string } };
+      cookie: query.cookie }) as { state: string; assessment?: {
+        testCoverageState: string;
+        verification?: { requiredChecks: string[]; checks: Array<{ evidenceIds: string[] }> };
+      } };
     assert.equal(impact.state, 'ready');
     assert.equal(impact.assessment?.testCoverageState, 'passed');
     assert.deepEqual(impact.assessment?.verification?.requiredChecks, ['Build', 'Unit tests']);
