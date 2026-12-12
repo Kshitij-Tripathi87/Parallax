@@ -2,7 +2,7 @@ import type { GraphNode, GraphSnapshot } from '@parallax/evidence-contracts';
 
 export type TrustedGraphScopePolicy = {
   analyzerName: string | null;
-  analyzerVersion: string;
+  analyzerVersion: string | null;
   adapterName: string | null;
   adapterVersion: string | null;
   includeRoots: readonly string[] | null;
@@ -34,7 +34,7 @@ function filePath(node: GraphNode): string | null {
 
 /** Compare a customer graph against policy stored on its trusted workflow row. */
 export function matchesTrustedGraphScope(graph: GraphSnapshot, policy: TrustedGraphScopePolicy): boolean {
-  if (!policy.analyzerName || !policy.adapterName || !policy.adapterVersion ||
+  if (!policy.analyzerName || !policy.analyzerVersion || !policy.adapterName || !policy.adapterVersion ||
     !policy.includeRoots || !policy.excludeRoots || !policy.allowedLanguages || !policy.requiredLimitations ||
     !Number.isSafeInteger(policy.maxFiles) || !Number.isSafeInteger(policy.maxFileBytes) ||
     !Number.isSafeInteger(policy.maxTotalBytes) ||
