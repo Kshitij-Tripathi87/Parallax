@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import { generateKeyPair, SignJWT } from 'jose';
 import { Pool } from 'pg';
 import { assertFinalizedGraph, digest, edgeIdentity, nodeIdentity, provenanceIdentity, scopeIdentity, snapshotIdentity } from '@parallax/evidence-graph';
-import { matchesTrustedGraphScope } from '../src/trusted-scope.ts';
+import { matchesTrustedGraphScope } from '../../worker/src/trusted-scope.ts';
 import { evaluateImpact } from '@parallax/impact-engine';
 import type { EdgeType, GraphContext, NodeIdentity, ProvenanceInput } from '@parallax/evidence-contracts';
 import { PgBoss } from 'pg-boss';
