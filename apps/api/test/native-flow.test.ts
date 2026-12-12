@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import { generateKeyPair, SignJWT } from 'jose';
 import { Pool } from 'pg';
 import { assertFinalizedGraph, digest, edgeIdentity, nodeIdentity, provenanceIdentity, scopeIdentity, snapshotIdentity } from '@parallax/evidence-graph';
+import { evaluateImpact } from '@parallax/impact-engine';
 import type { EdgeType, GraphContext, NodeIdentity, ProvenanceInput } from '@parallax/evidence-contracts';
 import { PgBoss } from 'pg-boss';
 import { dispatchOutbox, explanationQueue, graphQueue } from '../../worker/src/outbox.ts';
@@ -175,6 +176,11 @@ test('PAR-EG-X-011 PAR-EG-X-012 PAR-EG-X-019 native PostgreSQL binds replay, rol
       runId: actor.runId, runAttempt: 1,
       snapshot: { ...content, digest: snapshotIdentity(content) },
     };
+    const boundedVerification = evaluateImpact(submission.snapshot, context, changeDigest, { maxEdges: 1 }, {
+      requiredChecks: ['Build', 'Unit tests'], workflowRef: actor.workflowRef,
+    });
+    assert.equal(boundedVerification.testCoverageState, 'incomplete',
+      'a truncated impact traversal must not claim positive verification');
     await t.test('PAR-EG-57-001 PAR-EG-58-002 PAR-EG-59-003 PAR-EG-61-005 confidence stays tied to evidence class', () => {
       assertFinalizedGraph(submission.snapshot, context);
       assert.equal(edges.find(edge => edge.type === 'USES')?.confidence, 'confirmed');

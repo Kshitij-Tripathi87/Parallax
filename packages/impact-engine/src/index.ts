@@ -122,7 +122,7 @@ export function evaluateImpact(
   }
   const verificationNodes = input.nodes.filter(node => node.type === 'verification_check');
   let testCoverageState: string = incomplete ? 'incomplete' : discoveredTests.size || verificationNodes.length ? 'discovered' : 'not_observed';
-  if (verificationPolicy) {
+  if (verificationPolicy && !incomplete) {
     testCoverageState = evaluateVerification({
       mode: input.context.mode,
       repositoryId: input.context.repositoryId,
