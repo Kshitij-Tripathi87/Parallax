@@ -134,6 +134,8 @@ jobs:
           db -c 'DROP SCHEMA pgboss'
           echo 'Bootstrap rolled back runtime roles after refusing the queue schema owner.'
           compose up --build --wait --wait-timeout 120
+          test "$(db -At -c "SELECT has_column_privilege('parallax_local_api','public.ci_report_intake','report','SELECT')")" = f
+          test "$(db -At -c "SELECT has_column_privilege('parallax_local_api','public.ci_report_intake','request_digest','SELECT')")" = t
           curl --fail --silent http://127.0.0.1:3001/v1/health/ready
           curl --fail --silent --output /dev/null http://127.0.0.1:3000/
           test "$(curl --silent --output /dev/null --write-out '%{http_code}' http://127.0.0.1:3001/v1/auth/start)" = 404

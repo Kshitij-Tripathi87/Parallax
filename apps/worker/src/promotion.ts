@@ -2,6 +2,7 @@ import type { Pool, PoolClient } from 'pg';
 import type { GraphSnapshot } from '@parallax/evidence-contracts';
 import { assertFinalizedGraph } from '@parallax/evidence-graph';
 import { evaluateImpact } from '@parallax/impact-engine';
+import { matchesTrustedGraphScope, type TrustedGraphScopePolicy } from './trusted-scope.ts';
 import { uuid, type QueueScope } from './outbox.ts';
 
 type Disposition = 'awaiting_review' | 'rejected' | 'published' | 'missing';
@@ -68,12 +69,18 @@ async function work(client: PoolClient, scope: QueueScope): Promise<Disposition>
     contract_digest: string; report: unknown; request_digest: string; review_request: string | null;
     review_graph: string | null; active: boolean; analyzer_version: string; status: string; locator: string;
     expected_workflow_ref: string; expected_workflow_sha: string; required_checks: string[]; run_attempt: number;
+    expected_include_roots: string[] | null; expected_exclude_roots: string[] | null; allowed_languages: string[] | null;
+    required_limitations: string[]; expected_max_files: number | null; expected_max_file_bytes: number | null;
+    expected_max_total_bytes: number | null; expected_analyzer_name: string | null; expected_analyzer_version: string | null;
+    expected_adapter_name: string | null; expected_adapter_version: string | null;
   }>(`
     SELECT t.analysis_run_id,t.repository_id,t.contract_version_id,t.commit_sha,t.contract_digest,t.report,t.request_digest,
       v.request_digest AS review_request,v.graph_digest AS review_graph,
       w.active AND r.status='active' AND i.status='active' AS active,
       a.analyzer_version,a.status,r.full_name AS locator,w.expected_workflow_ref,w.expected_workflow_sha,
-      w.required_checks,t.run_attempt
+      w.required_checks,t.run_attempt,w.expected_include_roots,w.expected_exclude_roots,w.allowed_languages,
+      w.required_limitations,w.expected_max_files,w.expected_max_file_bytes,w.expected_max_total_bytes,
+      w.expected_analyzer_name,w.expected_analyzer_version,w.expected_adapter_name,w.expected_adapter_version
     FROM ci_report_intake t
     JOIN trusted_workflows w ON (w.organization_id,w.id,w.repository_id)=(t.organization_id,t.trusted_workflow_id,t.repository_id)
     JOIN repositories r ON (r.organization_id,r.id)=(t.organization_id,t.repository_id)
@@ -94,10 +101,32 @@ async function work(client: PoolClient, scope: QueueScope): Promise<Disposition>
   try {
     const candidate = row.report as GraphSnapshot;
     const context = candidate.context;
+    const scopePolicy: TrustedGraphScopePolicy = {
+      analyzerName: row.expected_analyzer_name, analyzerVersion: row.expected_analyzer_version,
+      adapterName: row.expected_adapter_name, adapterVersion: row.expected_adapter_version,
+      includeRoots: row.expected_include_roots, excludeRoots: row.expected_exclude_roots,
+      allowedLanguages: row.allowed_languages, requiredLimitations: row.required_limitations,
+      maxFiles: row.expected_max_files, maxFileBytes: row.expected_max_file_bytes,
+      maxTotalBytes: row.expected_max_total_bytes,
+    };
+    const configured = [scopePolicy.analyzerName, scopePolicy.analyzerVersion, scopePolicy.adapterName,
+      scopePolicy.adapterVersion, scopePolicy.includeRoots, scopePolicy.excludeRoots, scopePolicy.allowedLanguages,
+      scopePolicy.requiredLimitations, scopePolicy.maxFiles, scopePolicy.maxFileBytes, scopePolicy.maxTotalBytes]
+      .every(value => value !== null && value !== undefined);
+    if (!configured) return remember(client, scope, 'rejected', 'SCOPE_POLICY_UNCONFIGURED');
+    if (row.analyzer_version !== row.expected_analyzer_version) {
+      return remember(client, scope, 'rejected', 'ANALYZER_VERSION_POLICY_MISMATCH');
+    }
+    if (!matchesTrustedGraphScope(candidate, scopePolicy)) {
+      return remember(client, scope, 'rejected', 'GRAPH_SCOPE_POLICY_MISMATCH');
+    }
     assertFinalizedGraph(candidate, {
       ...context, organizationId: scope.organizationId, repositoryId: row.repository_id, analysisRunId: row.analysis_run_id,
       commitSha: row.commit_sha, contractVersionId: row.contract_version_id, contractDigest: `sha256:${row.contract_digest}`,
-      analyzerVersion: row.analyzer_version, repositoryLocator: row.locator, mode: 'customer_authorized',
+      analyzerName: row.expected_analyzer_name!, analyzerVersion: row.expected_analyzer_version!,
+      adapterName: row.expected_adapter_name!, adapterVersion: row.expected_adapter_version!,
+      repositoryLocator: row.locator, mode: 'customer_authorized',
+      scope: { ...context.scope, includeRoots: row.expected_include_roots!, excludeRoots: row.expected_exclude_roots! },
     });
     if (candidate.digest !== row.review_graph) return remember(client, scope, 'rejected', 'REVIEW_DIGEST_MISMATCH');
     const verificationNodes = candidate.nodes.filter(node => node.type === 'verification_check');
