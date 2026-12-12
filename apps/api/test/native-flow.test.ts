@@ -296,6 +296,24 @@ test('PAR-EG-X-011 PAR-EG-X-012 PAR-EG-X-019 native PostgreSQL binds replay, rol
     const evidenceRead = await reads({ kind: 'evidence', organizationId: org, repositoryId: repo, changeId, query: {},
       cookie: query.cookie }) as { items: Array<{ evidenceClass: string }> };
     assert.equal(evidenceRead.items.filter(item => item.evidenceClass === 'ci_verification').length, 2);
+    const sourceReportDigest = digest('native SHA-256 analysis report').slice(7);
+    await client.query(`
+      INSERT INTO analysis_reports
+        (organization_id,analysis_run_id,report_schema_version,report_sha256,status,source_workflow_path,source_commit_sha)
+      VALUES ($1,$2,1,$3,'accepted','.github/workflows/parallax.yml',$4)`,
+    [org, run, sourceReportDigest, actor.commitSha]);
+    const sha256Report = await client.query<{ source_commit_sha: string }>(
+      'SELECT source_commit_sha FROM analysis_reports WHERE organization_id=$1 AND analysis_run_id=$2 AND report_sha256=$3',
+      [org, run, sourceReportDigest]);
+    assert.equal(sha256Report.rows[0]?.source_commit_sha, actor.commitSha);
+    await client.query('SAVEPOINT invalid_source_commit_sha');
+    await assert.rejects(client.query(`
+      INSERT INTO analysis_reports
+        (organization_id,analysis_run_id,report_schema_version,report_sha256,status,source_commit_sha)
+      VALUES ($1,$2,1,$3,'accepted',$4)`,
+    [org, run, digest('invalid SHA-256 report').slice(7), 'z'.repeat(64)]));
+    await client.query('ROLLBACK TO SAVEPOINT invalid_source_commit_sha');
+    await client.query('RELEASE SAVEPOINT invalid_source_commit_sha');
     assert.equal((await client.query('SELECT count(*)::int AS count FROM graph_snapshots WHERE organization_id=$1', [org])).rows[0].count, 1);
     await t.test('PAR-EG-107-006 PAR-EG-108-007 graph rows roll back together and concurrent promotion publishes once', async () => {
       const runtime = await appPool!.connect();
