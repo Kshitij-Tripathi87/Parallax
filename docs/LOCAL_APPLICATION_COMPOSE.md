@@ -2,7 +2,7 @@
 
 Use [compose.app.yaml](../infra/compose.app.yaml) to run a local Next.js console, Fastify API, pg-boss worker, and PostgreSQL 18. The Compose project has its own persistent database volume. [The PostgreSQL-only configuration](../infra/compose.yaml) is still available for workspace processes.
 
-The API and console bind their published ports to loopback. PostgreSQL, the bootstrap job, and the worker share an internal Docker network. The worker has no published port. The local API rejects CI report submissions without contacting GitHub OIDC, and browser sign-in and explanations are disabled. If the console requests evidence, local mode allows only the internal `http://api:3001/` service in addition to the normal URL rules. Run the [mock rehearsal](LOCAL_MOCK_REHEARSAL.md) for provider behavior.
+The API and console bind their published ports to loopback. PostgreSQL, the bootstrap job, and the worker share an internal Docker network. The worker has no published port. The local API rejects CI report submissions without contacting GitHub OIDC, and browser sign-in and explanations are disabled. The console exposes a same-origin `/v1/*` proxy that forwards only `GET` and `POST` to the configured API origin; in local mode the only plain-HTTP destination allowed besides loopback is the internal `http://api:3001/` service. If the console requests evidence, it uses the same URL rules as the proxy. Run the [mock rehearsal](LOCAL_MOCK_REHEARSAL.md) for provider behavior.
 
 ## Start the stack
 
@@ -33,8 +33,9 @@ For repeated sessions, save those local values to an ignored `.env.local-app` fi
 ## Verify startup
 
 - Open the console at <http://127.0.0.1:3000/> and API readiness at <http://127.0.0.1:3001/v1/health/ready>.
+- The console proxies `/v1/*` to the API: <http://127.0.0.1:3000/v1/health/ready> returns the same readiness result.
 - Run `docker compose -f infra/compose.app.yaml ps -a`. PostgreSQL, API, worker and console should be healthy. Bootstrap should exit with code zero. The worker health check observes the running dispatch loop.
-- Requesting `/v1/auth/start` in this stack returns 404. The console demo and local readiness checks are separate from authenticated staging access.
+- Requesting `/v1/auth/start` in this stack returns 404, directly or through the proxy. The console demo and local readiness checks are separate from authenticated staging access. In a non-Compose deployment with `PARALLAX_BROWSER_SIGN_IN=enabled`, an unauthenticated evidence page links to the same-origin `/v1/auth/start`.
 
 The bootstrap waits for PostgreSQL, applies the checked-in SQL in order, provisions separate API and worker logins with the existing restricted grants, and initializes pg-boss. It records each migration and checksum in the same transaction as the migration. A repeat run checks the history and applies only new migrations. Runtime logins, grants and queue schema ownership are set up in one transaction. The worker owns its queue schema, while the bootstrap administrator owns the application tables. Runtime services start after bootstrap and receive their own database passwords.
 

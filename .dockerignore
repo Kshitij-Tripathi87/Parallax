@@ -17,6 +17,7 @@
 !apps-web/tsconfig.json
 !apps-web/app/
 !apps-web/app/**/
+!apps-web/app/**/*.ts
 !apps-web/app/**/*.tsx
 !apps-web/app/**/*.css
 !apps-web/components/
