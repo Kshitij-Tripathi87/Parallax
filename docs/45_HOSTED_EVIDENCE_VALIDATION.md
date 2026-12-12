@@ -106,3 +106,38 @@ queued until both pass in staging. [Passing GitHub Actions run](https://github.c
 
 The [staging infrastructure proposal](STAGING_INFRASTRUCTURE_PROPOSAL.md)
 records the deployment, cost and trust decisions pending approval.
+
+## Trusted CI verification evidence
+
+Migration `0012_trusted_ci_verification.sql` adds `trusted_workflows.required_checks`.
+Required check names are configured on the trusted workflow record by the operator; they
+are not accepted from a submitted graph. For example:
+
+```sql
+UPDATE trusted_workflows
+SET required_checks = ARRAY['Build', 'Unit tests']::text[]
+WHERE organization_id = '<organization-uuid>'
+  AND repository_id = '<repository-uuid>'
+  AND workflow_path = '.github/workflows/parallax.yml';
+```
+
+Names are exact and case-sensitive. An empty array preserves discovery-only behavior and
+can never produce a `passed` result. Keep the list to the checks that must succeed before
+the change is considered verified.
+
+A submitted `verification_check` must include its name, the exact trusted OIDC workflow
+reference, workflow run attempt, tested commit and conclusion. It must be connected to
+the pinned commit with a `VERIFIED_BY` edge and a `ci_verification` provenance record.
+That record must identify the `github-actions` producer at the trusted workflow's pinned
+SHA. Promotion rejects mismatched workflow references, attempts, provenance, missing
+edges, and synthetic-fixture evidence. The independent graph-review gate remains in
+place.
+
+The decision evaluator considers only configured required checks. It selects the newest
+attempt per check, rejects conflicting conclusions for one attempt, and compares results
+to the exact analysis commit. The read model reports `passed`, `failed`, `stale`,
+`incomplete`, `untrusted`, `discovered` or `not_observed`; a pending, skipped,
+neutral or action-required result cannot be green.
+
+This is a signed trusted-workflow attestation carried through the authenticated OIDC
+intake path. Parallax does not independently poll the GitHub Checks API in this increment.

@@ -5,7 +5,7 @@ export const gitObjectIdPattern = /^(?:[a-f0-9]{40}|[a-f0-9]{64})$/u;
 
 export type Digest = `sha256:${string}`;
 export type EvidenceClass = 'compiler_symbol' | 'adapter_rule' | 'contract_parser' | 'source_location'
-  | 'test_reference' | 'user_assertion' | 'heuristic' | 'fixture';
+  | 'test_reference' | 'user_assertion' | 'heuristic' | 'fixture' | 'ci_verification';
 export type Confidence = 'confirmed' | 'probable' | 'uncertain' | 'unsupported' | 'no_evidence';
 export type EdgeType = 'CONTAINS' | 'CHANGED_IN' | 'MAPS_TO' | 'RETURNS_TYPE' | 'USES' | 'REFERENCES'
   | 'DERIVED_FROM' | 'ANALYZED_AT' | 'COVERED_BY' | 'VERIFIED_BY' | 'SUPERSEDES';
@@ -74,6 +74,9 @@ type NodeAttributes = {
   analysis_run: { runId: string };
   verification_check: {
     checkId: string;
+    name?: string;
+    workflowRef?: string;
+    attempt?: number;
     commitSha: string;
     conclusion: 'success' | 'failure' | 'cancelled' | 'skipped' | 'neutral' | 'timed_out' | 'pending' | 'action_required';
   };

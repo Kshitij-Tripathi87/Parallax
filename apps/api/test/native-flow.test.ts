@@ -69,8 +69,8 @@ test('PAR-EG-X-011 PAR-EG-X-012 PAR-EG-X-019 native PostgreSQL binds replay, rol
       VALUES($1,$2,$3,$4,$4,$5,'operation.removed','1','operation_removed','high',$6)`,
     [changeId, org, source, version, changeDigest, pointer]);
     await client.query(`INSERT INTO trusted_workflows (organization_id,repository_id,workflow_path,allowed_ref_pattern,
-      expected_audience,expected_subject,expected_owner_id,expected_repository,expected_workflow_ref,expected_workflow_sha)
-      VALUES ($1,$2,'.github/workflows/parallax.yml',$3,$4,$5,$6,$7,$8,$9)`,
+      expected_audience,expected_subject,expected_owner_id,expected_repository,expected_workflow_ref,expected_workflow_sha,required_checks)
+      VALUES ($1,$2,'.github/workflows/parallax.yml',$3,$4,$5,$6,$7,$8,$9,ARRAY['Build','Unit tests']::text[])`,
     [org, repo, actor.ref, actor.audience, actor.subject, actor.ownerId, actor.repository, actor.workflowRef, actor.workflowSha]);
     await client.query(`INSERT INTO console_sessions (token_digest,user_id,expires_at) VALUES ($1,$2,now()+interval '10 minutes')`,
     [createHash('sha256').update(token).digest('hex'), user]);
@@ -129,8 +129,17 @@ test('PAR-EG-X-011 PAR-EG-X-012 PAR-EG-X-019 native PostgreSQL binds replay, rol
       { type: 'contract_operation', attributes: { method: 'POST', path: '/checkout', pointer } },
       { type: 'sdk_operation', attributes: { symbol: 'create' } },
       { type: 'call_site', attributes: { location, symbol: 'create' } },
+      { type: 'verification_check', attributes: { checkId: 'build-1001', name: 'Build', workflowRef: actor.workflowRef,
+        attempt: actor.runAttempt, commitSha: actor.commitSha, conclusion: 'success' } },
+      { type: 'verification_check', attributes: { checkId: 'tests-1002', name: 'Unit tests', workflowRef: actor.workflowRef,
+        attempt: actor.runAttempt, commitSha: actor.commitSha, conclusion: 'success' } },
     ];
     const mapped = nodes.map(node => ({ ...node, id: nodeIdentity(scopeId, node), scopeId, provenanceIds: [provenanceId] }));
+    const checkEvidence: ProvenanceInput[] = ['Build', 'Unit tests'].map(name => ({
+      artifactDigest: digest(`native GitHub check ${name}`), artifactKind: 'ci_verification',
+      producerName: 'github-actions', producerVersion: actor.workflowSha, ruleId: 'github.check_run', ruleVersion: '1',
+      evidenceClass: 'ci_verification', confidence: 'confirmed', reasonCode: 'authenticated_check_run', limitations: [],
+    }));
     const sources: Array<[EdgeType, number, number, ProvenanceInput]> = [
       ['CHANGED_IN', 5, 4, { ...evidence, artifactDigest: contractDigest, artifactKind: 'canonical_contract',
         evidenceClass: 'contract_parser', contractPointer: pointer, confidence: 'confirmed' }],
@@ -138,9 +147,13 @@ test('PAR-EG-X-011 PAR-EG-X-012 PAR-EG-X-019 native PostgreSQL binds replay, rol
         contractPointer: pointer, confidence: 'confirmed' }],
       ['USES', 7, 6, { ...evidence, artifactDigest: location.contentDigest, artifactKind: 'sdk_declaration',
         evidenceClass: 'compiler_symbol', location, confidence: 'confirmed' }],
+      ['VERIFIED_BY', 1, 8, checkEvidence[0]],
+      ['VERIFIED_BY', 1, 9, checkEvidence[1]],
     ];
     const provenance = [evidence, ...sources.map(row => row[3])].map(item => ({ ...item,
       id: provenanceIdentity(scopeId, item), scopeId, schemaVersion: 1 as const, generatedAt: context.createdAt }));
+    mapped[8].provenanceIds = [provenanceIdentity(scopeId, checkEvidence[0])];
+    mapped[9].provenanceIds = [provenanceIdentity(scopeId, checkEvidence[1])];
     const edges = sources.map(([type, from, to, record]) => {
       const edge = { type, source: mapped[from].id, target: mapped[to].id, scopeId, provenanceId: provenanceIdentity(scopeId, record),
         ruleId: record.ruleId, ruleVersion: record.ruleVersion, evidenceClass: record.evidenceClass, confidence: record.confidence };
@@ -254,6 +267,10 @@ test('PAR-EG-X-011 PAR-EG-X-012 PAR-EG-X-019 native PostgreSQL binds replay, rol
       ['published', 'published']);
     const summary = await reads(query) as { digest: string };
     assert.equal(summary.digest, submission.snapshot.digest);
+    const impact = await reads({ kind: 'impact', organizationId: org, repositoryId: repo, changeId, query: {},
+      cookie: query.cookie }) as { state: string; assessment?: { testCoverageState: string } };
+    assert.equal(impact.state, 'ready');
+    assert.equal(impact.assessment?.testCoverageState, 'passed');
     assert.equal((await client.query('SELECT count(*)::int AS count FROM graph_snapshots WHERE organization_id=$1', [org])).rows[0].count, 1);
     await t.test('PAR-EG-107-006 PAR-EG-108-007 graph rows roll back together and concurrent promotion publishes once', async () => {
       const runtime = await appPool!.connect();

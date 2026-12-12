@@ -67,11 +67,13 @@ async function work(client: PoolClient, scope: QueueScope): Promise<Disposition>
     analysis_run_id: string; repository_id: string; contract_version_id: string; commit_sha: string;
     contract_digest: string; report: unknown; request_digest: string; review_request: string | null;
     review_graph: string | null; active: boolean; analyzer_version: string; status: string; locator: string;
+    expected_workflow_ref: string; expected_workflow_sha: string; required_checks: string[]; run_attempt: number;
   }>(`
     SELECT t.analysis_run_id,t.repository_id,t.contract_version_id,t.commit_sha,t.contract_digest,t.report,t.request_digest,
       v.request_digest AS review_request,v.graph_digest AS review_graph,
       w.active AND r.status='active' AND i.status='active' AS active,
-      a.analyzer_version,a.status,r.full_name AS locator
+      a.analyzer_version,a.status,r.full_name AS locator,w.expected_workflow_ref,w.expected_workflow_sha,
+      w.required_checks,t.run_attempt
     FROM ci_report_intake t
     JOIN trusted_workflows w ON (w.organization_id,w.id,w.repository_id)=(t.organization_id,t.trusted_workflow_id,t.repository_id)
     JOIN repositories r ON (r.organization_id,r.id)=(t.organization_id,t.repository_id)
@@ -97,9 +99,44 @@ async function work(client: PoolClient, scope: QueueScope): Promise<Disposition>
       commitSha: row.commit_sha, contractVersionId: row.contract_version_id, contractDigest: `sha256:${row.contract_digest}`,
       analyzerVersion: row.analyzer_version, repositoryLocator: row.locator, mode: 'customer_authorized',
     });
-    if (candidate.digest !== row.review_graph || candidate.nodes.some(node => node.type === 'verification_check') ||
-      candidate.provenance.some(record => record.artifactKind === 'ci_verification')) {
-      return remember(client, scope, 'rejected', 'GRAPH_SCOPE_OR_VERIFICATION_UNSUPPORTED');
+    if (candidate.digest !== row.review_graph) return remember(client, scope, 'rejected', 'REVIEW_DIGEST_MISMATCH');
+    const verificationNodes = candidate.nodes.filter(node => node.type === 'verification_check');
+    const verificationRecords = candidate.provenance.filter(record => record.artifactKind === 'ci_verification');
+    if (verificationNodes.length || verificationRecords.length) {
+      const requiredChecks = row.required_checks ?? [];
+      if (!Array.isArray(requiredChecks) || requiredChecks.length > 100 ||
+        requiredChecks.some(name => typeof name !== 'string' || !name.trim() || name.length > 200) ||
+        new Set(requiredChecks).size !== requiredChecks.length ||
+        !row.expected_workflow_ref || !row.expected_workflow_sha) {
+        return remember(client, scope, 'rejected', 'INVALID_VERIFICATION_POLICY');
+      }
+      const commitNode = candidate.nodes.find(node => node.type === 'commit' && node.attributes.sha === row.commit_sha);
+      const records = new Map(candidate.provenance.map(record => [record.id, record]));
+      if (!commitNode || verificationNodes.length !== verificationRecords.length ||
+        candidate.context.mode !== 'customer_authorized' ||
+        verificationRecords.some(record => record.evidenceClass !== 'ci_verification' ||
+          record.producerName !== 'github-actions' || record.producerVersion !== row.expected_workflow_sha)) {
+        return remember(client, scope, 'rejected', 'UNTRUSTED_VERIFICATION_EVIDENCE');
+      }
+      const linkedVerificationIds = new Set<string>();
+      const checkIds = new Set<string>();
+      for (const node of verificationNodes) {
+        const linkedId = node.provenanceIds[0];
+        linkedVerificationIds.add(linkedId);
+        checkIds.add(node.attributes.checkId);
+        if (!node.attributes.name || node.attributes.workflowRef !== row.expected_workflow_ref ||
+          !Number.isSafeInteger(node.attributes.attempt) || node.attributes.attempt !== row.run_attempt ||
+          node.provenanceIds.length !== 1 || records.get(linkedId)?.artifactKind !== 'ci_verification' ||
+          !candidate.edges.some(edge => edge.type === 'VERIFIED_BY' && edge.source === commitNode.id &&
+            edge.target === node.id && edge.provenanceId === linkedId)) {
+          return remember(client, scope, 'rejected', 'UNTRUSTED_VERIFICATION_EVIDENCE');
+        }
+      }
+      if (linkedVerificationIds.size !== verificationRecords.length || checkIds.size !== verificationNodes.length ||
+        candidate.nodes.some(node => node.type !== 'verification_check' &&
+          node.provenanceIds.some(id => verificationRecords.some(record => record.id === id)))) {
+        return remember(client, scope, 'rejected', 'UNTRUSTED_VERIFICATION_EVIDENCE');
+      }
     }
     graph = candidate;
   } catch {
@@ -114,7 +151,10 @@ async function work(client: PoolClient, scope: QueueScope): Promise<Disposition>
        AND stable_change_key=$3 AND rule_id=$4 AND json_pointer=$5 LIMIT 2`,
     [scope.organizationId, row.contract_version_id, node.attributes.changeId, node.attributes.ruleId, node.attributes.pointer]);
     if (match.rowCount !== 1) return remember(client, scope, 'rejected', 'CHANGE_NOT_BOUND');
-    evaluations.push({ id: match.rows[0].id, impact: evaluateImpact(graph, graph.context, node.attributes.changeId) });
+    const verificationPolicy = row.required_checks?.length ? {
+      requiredChecks: row.required_checks, workflowRef: row.expected_workflow_ref,
+    } : undefined;
+    evaluations.push({ id: match.rows[0].id, impact: evaluateImpact(graph, graph.context, node.attributes.changeId, {}, verificationPolicy) });
   }
   const existing = await client.query<{ id: string; graph_digest: string }>(`
     SELECT id,graph_digest FROM graph_snapshots WHERE organization_id=$1 AND analysis_run_id=$2 AND state='finalized' LIMIT 2`,
