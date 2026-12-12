@@ -105,3 +105,42 @@ jobs:
         with:
           name: parallax-validation-native
           path: ${{ runner.temp }}/parallax-validation-native.json
+  local-compose:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        with:
+          persist-credentials: false
+      - name: Rehearse full local application startup
+        run: |
+          set -euo pipefail
+          export PARALLAX_LOCAL_DB_ADMIN_PASSWORD="$(openssl rand -hex 24)"
+          export PARALLAX_LOCAL_DB_API_PASSWORD="$(openssl rand -hex 24)"
+          export PARALLAX_LOCAL_DB_WORKER_PASSWORD="$(openssl rand -hex 24)"
+          compose() { docker compose -f infra/compose.app.yaml "$@"; }
+          db() { compose exec -T postgres psql -X -v ON_ERROR_STOP=1 -U parallax_local_admin -d parallax_app_local "$@"; }
+          trap 'compose down --volumes' EXIT
+          compose config --quiet
+          compose up --wait --wait-timeout 120 postgres
+          compose build bootstrap
+          db -c 'CREATE SCHEMA pgboss'
+          if bootstrap_output=$(compose run --rm --no-deps bootstrap 2>&1); then
+            echo 'Bootstrap accepted a queue schema owned by the administrator.' >&2
+            exit 1
+          fi
+          grep -F 'Local database bootstrap failed during queue schema setup' <<< "$bootstrap_output"
+          test "$(db -At -c "SELECT count(*) FROM pg_roles WHERE rolname IN ('parallax_local_api', 'parallax_local_worker')")" = 0
+          db -c 'DROP SCHEMA pgboss'
+          echo 'Bootstrap rolled back runtime roles after refusing the queue schema owner.'
+          compose up --build --wait --wait-timeout 120
+          curl --fail --silent http://127.0.0.1:3001/v1/health/ready
+          curl --fail --silent --output /dev/null http://127.0.0.1:3000/
+          test "$(curl --silent --output /dev/null --write-out '%{http_code}' http://127.0.0.1:3001/v1/auth/start)" = 404
+          test "$(curl --silent --output /dev/null --write-out '%{http_code}' -X POST -H 'Authorization: Bearer local-fixture' http://127.0.0.1:3001/v1/organizations/10000000-0000-4000-8000-000000000001/analysis-reports)" = 401
+          echo 'Checking the same-origin /v1 proxy on the console.'
+          curl --fail --silent http://127.0.0.1:3000/v1/health/ready
+          test "$(curl --silent --output /dev/null --write-out '%{http_code}' http://127.0.0.1:3000/v1/auth/start)" = 404
+          test "$(curl --silent --output /dev/null --write-out '%{http_code}' -X POST -H 'Authorization: Bearer local-fixture' http://127.0.0.1:3000/v1/organizations/10000000-0000-4000-8000-000000000001/analysis-reports)" = 401
+          test "$(curl --silent --output /dev/null --write-out '%{http_code}' -X DELETE http://127.0.0.1:3000/v1/health/ready)" = 405
+          compose run --rm --no-deps bootstrap

@@ -1,5 +1,6 @@
 import { cookies } from 'next/headers';
 import Link from 'next/link';
+import { resolveApiBase } from '../../lib/api-target';
 
 type Query = Record<string, string | string[] | undefined>;
 type ReadyImpact = {
@@ -30,21 +31,22 @@ export default async function EvidencePage({ searchParams }: { searchParams: Pro
   const selected = fields.map(field => typeof params[field] === 'string' ? params[field] as string : '');
   const [org, repo, change] = selected;
   const prefix = process.env.PARALLAX_API_URL;
+  const localCompose = process.env.PARALLAX_LOCAL_COMPOSE === 'true';
+  const signInEnabled = !localCompose && process.env.PARALLAX_BROWSER_SIGN_IN === 'enabled';
+  const base = resolveApiBase(prefix, localCompose);
   const cursor = typeof params.cursor === 'string' && /^sha256:[a-f0-9]{64}$/u.test(params.cursor) ? params.cursor : null;
   let assessment: ReadyImpact | null = null;
   let evidence: EvidencePage | null = null;
   let status = 'Enter the workspace, repository, and change IDs to load evidence.';
   if (!prefix) status = 'The live API is not configured for this console.';
+  else if (!base) status = 'The evidence service could not be reached.';
   else if (selected.some(Boolean) && !selected.every(value => uuid.test(value))) status = 'Enter valid IDs for all three fields.';
   else if (selected.every(value => uuid.test(value))) {
     const session = (await cookies()).get('__Host-parallax-session')?.value;
     if (!session || !/^[A-Za-z0-9_-]{43}$/u.test(session)) {
-      status = 'Sign in to view this change.';
+      status = localCompose ? 'Sign-in is disabled in the local Compose stack.' : 'Sign in to view this change.';
     } else {
       try {
-        const base = new URL(prefix);
-        if (base.username || base.password || base.protocol !== 'https:' &&
-          (base.protocol !== 'http:' || !['localhost', '127.0.0.1'].includes(base.hostname))) throw new Error();
         const path = `/v1/organizations/${org}/repositories/${repo}/changes/${change}`;
         const request = (url: string) => fetch(new URL(url, base), {
           cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(4500),
@@ -89,8 +91,8 @@ export default async function EvidencePage({ searchParams }: { searchParams: Pro
         <button type="submit">Load evidence</button>
       </form>
       {status && <p role="status">{status}</p>}
-      {['Sign in to view this change.', 'Your session has expired. Sign in again.'].includes(status) &&
-        process.env.PARALLAX_BROWSER_SIGN_IN === 'enabled' && <a href="/v1/auth/start">Sign in</a>}
+      {['Sign in to view this change.', 'Your session has expired. Sign in again.'].includes(status) && signInEnabled &&
+        <a href="/v1/auth/start">Sign in</a>}
       {assessment && (
         <section aria-labelledby="assessment-heading">
           <h2 id="assessment-heading">Impact assessment</h2>

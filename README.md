@@ -20,11 +20,10 @@ the API, evidence view, native PostgreSQL and matrix checks.
 See [the local Compose and mock rehearsal runbook](docs/LOCAL_MOCK_REHEARSAL.md)
 for provider-neutral local PostgreSQL and the hermetic sign-in/explanation tests.
 
-The local PostgreSQL 18 service is defined in infra/compose.yaml. It binds to
-loopback, uses a persistent named volume and requires PARALLAX_DB_PASSWORD in
-the local shell. It does not provision a cloud resource. The API, worker and
-console remain workspace processes; no provider-specific application container
-images are introduced by the local rehearsal.
+Use `infra/compose.yaml` for PostgreSQL 18 with workspace development. It binds to
+loopback, uses a persistent named volume and reads `PARALLAX_DB_PASSWORD` from
+the local shell. The [full local application stack](docs/LOCAL_APPLICATION_COMPOSE.md)
+runs the API, worker and console alongside PostgreSQL in a separate Compose project.
 
 This package contains the Parallax console frontend with persistent light and dark themes.
 
