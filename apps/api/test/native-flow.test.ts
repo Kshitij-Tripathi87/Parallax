@@ -288,6 +288,11 @@ test('PAR-EG-X-011 PAR-EG-X-012 PAR-EG-X-019 native PostgreSQL binds replay, rol
       cookie: query.cookie }) as { state: string; assessment?: { testCoverageState: string } };
     assert.equal(impact.state, 'ready');
     assert.equal(impact.assessment?.testCoverageState, 'passed');
+    assert.deepEqual(impact.assessment?.verification?.requiredChecks, ['Build', 'Unit tests']);
+    assert.equal(impact.assessment?.verification?.checks.length, 2);
+    const evidenceRead = await reads({ kind: 'evidence', organizationId: org, repositoryId: repo, changeId, query: {},
+      cookie: query.cookie }) as { items: Array<{ evidenceClass: string }> };
+    assert.equal(evidenceRead.items.filter(item => item.evidenceClass === 'ci_verification').length, 2);
     assert.equal((await client.query('SELECT count(*)::int AS count FROM graph_snapshots WHERE organization_id=$1', [org])).rows[0].count, 1);
     await t.test('PAR-EG-107-006 PAR-EG-108-007 graph rows roll back together and concurrent promotion publishes once', async () => {
       const runtime = await appPool!.connect();

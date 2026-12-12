@@ -143,6 +143,19 @@ export function evaluateImpact(
       } : null,
     });
   }
+  const verification = verificationPolicy ? {
+    state: testCoverageState,
+    workflowRef: verificationPolicy.workflowRef,
+    requiredChecks: [...verificationPolicy.requiredChecks],
+    checks: verificationNodes.map(node => ({
+      checkId: node.attributes.checkId,
+      name: node.attributes.name ?? node.attributes.checkId,
+      attempt: node.attributes.attempt ?? 0,
+      commitSha: node.attributes.commitSha,
+      conclusion: node.attributes.conclusion,
+      evidenceIds: [...node.provenanceIds],
+    })).sort((a, b) => a.name.localeCompare(b.name) || a.attempt - b.attempt || a.checkId.localeCompare(b.checkId)),
+  } : undefined;
   const strongest = paths.reduce<Confidence>((best, path) =>
     confidenceOrder[path.confidence] > confidenceOrder[best] ? path.confidence : best, 'no_evidence');
   const sourceImpactState = incomplete ? 'unsupported' : strongest;
@@ -162,6 +175,7 @@ export function evaluateImpact(
     sourceImpactState,
     runtimeImpactState: 'not_assessed',
     testCoverageState,
+    ...(verification ? { verification } : {}),
     affectedOperations: [...affectedOperations].sort(),
     affectedSdkOperations: [...affectedSdkOperations].sort(),
     discoveredTests: [...discoveredTests].sort(),
