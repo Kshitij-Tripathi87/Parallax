@@ -36,6 +36,8 @@ jobs:
         run: npm test
         env:
           PARALLAX_MATRIX_OUTPUT: ${{ runner.temp }}/parallax-validation-matrix.json
+      - name: Lint the canonical Next.js console
+        run: npm run lint
       - uses: actions/upload-artifact@v4
         if: always()
         with:

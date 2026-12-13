@@ -10,6 +10,7 @@ const packages = new Map([
   ['apps/api/test', '@parallax/api'],
   ['apps/worker/test', '@parallax/worker'],
   ['apps-web/test', '@parallax/console'],
+  ['packages/evidence-contracts/test', '@parallax/evidence-contracts'],
   ['cli/test', '@parallax/cli'],
   ['packages/evidence-graph/test', '@parallax/evidence-graph'],
   ['packages/impact-engine/test', '@parallax/impact-engine'],
@@ -55,9 +56,12 @@ await writeFile(output, JSON.stringify(inventory, null, 2));
 console.log(JSON.stringify({ ...counts, publishedRows: inventory.cases.length,
   namedAttested: [...namedResults.values()].filter(result => result.status === 'passed').length }));
 if (process.env.PARALLAX_MATRIX_REQUIRE_ALL === '1') {
-  const open = inventory.cases.filter(entry => entry.status !== 'passed' && entry.status !== 'passed_local');
-  if (inventory.cases.length !== 3164 || new Set(inventory.cases.map(entry => entry.testId)).size !== 3164) {
-    console.error('Validation inventory must contain all 3,164 distinct v2.1 case IDs.');
+  const catalog = JSON.parse(await readFile(resolve('packages/impact-engine/test/matrix-catalog.json'), 'utf8'));
+  const expectedCaseCount = catalog.combinationCount + catalog.namedCases.length;
+  const uniqueCaseIds = new Set(inventory.cases.map(entry => entry.testId));
+  if (!Number.isSafeInteger(expectedCaseCount) || expectedCaseCount < 1 ||
+    inventory.cases.length !== expectedCaseCount || uniqueCaseIds.size !== expectedCaseCount) {
+    console.error(`Validation inventory must contain ${expectedCaseCount} distinct case IDs from the current catalogue; received ${inventory.cases.length} rows and ${uniqueCaseIds.size} unique IDs.`);
     process.exitCode = 1;
   }
   if (open.length) {

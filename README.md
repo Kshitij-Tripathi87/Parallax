@@ -1,4 +1,4 @@
-# PARALLAX Console UI v2.1 — Dual Theme
+# Parallax — API Dependency Intelligence and Reliability
 
 The root npm workspace contains the existing console, offline OpenAPI comparison CLI,
 Evidence Graph and local hosted-evidence components. Use Node.js 26.13.0 and npm 11.20.0
@@ -27,7 +27,7 @@ loopback, uses a persistent named volume and reads `PARALLAX_DB_PASSWORD` from
 the local shell. The [full local application stack](docs/LOCAL_APPLICATION_COMPOSE.md)
 runs the API, worker and console alongside PostgreSQL in a separate Compose project.
 
-This package contains the Parallax console frontend with persistent light and dark themes.
+The canonical console lives in `apps-web/`; the API and background worker live in `apps/api/` and `apps/worker/`. The older `parallax-web-redesign/apps/web/` directory is a historical design copy, not the active application.
 
 ## Run the console locally
 
