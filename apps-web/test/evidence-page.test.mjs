@@ -18,9 +18,9 @@ const hooks = registerHooks({
       return { get: () => ({ value: session }) }; }`
       : specifier === 'next/link' ? 'export default function Link({children}) { return children; }' : null;
     if (source) return { shortCircuit: true, url: `data:text/javascript,${encodeURIComponent(source)}` };
-    // Next resolves extensionless TypeScript imports; plain Node needs the extension.
     if (specifier.startsWith('.') && !/\.[cm]?[jt]sx?$/u.test(specifier)) {
-      return next(specifier.endsWith('/ExplanationPanel') ? `${specifier}.tsx` : `${specifier}.ts`, context);\n    }
+      return next(specifier.endsWith('/ExplanationPanel') ? `${specifier}.tsx` : `${specifier}.ts`, context);
+    }
     return next(specifier, context);
   },
   load(url, context, next) {
@@ -61,7 +61,9 @@ async function render(t, responses) {
   process.env.PARALLAX_API_URL = 'https://parallax.example.invalid';
   t.after(() => {
     for (const [key, value] of Object.entries(previous)) {
-      if (value === undefined) delete process.env[key];\n      else process.env[key] = value;\n    }\n  });
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }\n  });
   t.mock.method(globalThis, 'fetch', async (_url, options) => {
     assert.equal(options.cache, 'no-store');
     assert.equal(options.redirect, 'error');
