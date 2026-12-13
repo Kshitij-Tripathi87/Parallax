@@ -7,11 +7,11 @@ import { CliError, readBounded } from './files.ts';
 import { inspectSdkCall } from './sdk-call.ts';
 import { inventoryRepository } from './repository.ts';
 
-const supportedVersion = '14.25.0';
-const adapterName = 'stripe-node';
-const adapterVersion = supportedVersion;
+const supportedVersion = '14.25.0' as const;
+const adapterName = 'stripe-node' as const;
+const adapterVersion: typeof supportedVersion = supportedVersion;
 const normalized = (path: string) => resolve(path).split(sep).join('/');
-const sha256 = (value: string) => `sha256:${createHash('sha256').update(value).digest('hex')}`;
+const sha256 = (value: string): `sha256:${string}` => `sha256:${createHash('sha256').update(value).digest('hex')}`;
 
 const routes = [
   {
@@ -259,18 +259,18 @@ export function analyzeStripeNodeCalls(root: string, limits: Limits): StripeNode
             const symbol = expression.length <= 160 && /^[A-Za-z_$][A-Za-z0-9_$.[\]]*$/u.test(expression)
               ? expression : route.symbol;
             const location = {
-              path: source.path,
+              path: source!.path,
               startLine: start.line + 1,
               startColumn: start.character + 1,
               endLine: end.line + 1,
               endColumn: end.character + 1,
               symbol,
-              contentDigest: source.digest,
+              contentDigest: source!.digest,
             };
             calls.push({
               operation: route.endpoint,
-              path: source.path,
-              contentDigest: source.digest,
+              path: source!.path,
+              contentDigest: source!.digest,
               location,
               symbol,
             });
@@ -292,7 +292,7 @@ export function analyzeStripeNodeCalls(root: string, limits: Limits): StripeNode
     symbol: route.symbol,
     adapterName,
     adapterVersion,
-  }));
+  } satisfies StripeSdkOperationMapping));
   const limitations = calls.length
     ? []
     : ['STRIPE_NODE_NO_SUPPORTED_CALLS'];
