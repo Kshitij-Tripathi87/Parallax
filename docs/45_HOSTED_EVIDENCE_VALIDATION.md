@@ -206,3 +206,8 @@ between nodes of the same type. The evidence graph validator rejects
 cross-type supersession and cycles; PostgreSQL persists the same relation
 through migration `0015_supersedes_edges.sql`. This is graph-history metadata,
 not an assertion that the newer node has been verified.
+
+
+## Live staging qualification
+
+Use [the staging qualification checklist](46_STAGING_QUALIFICATION.md) for the browser OIDC sign-in and gateway-backed explanation gates. The checklist distinguishes locally testable behavior from live trust-boundary evidence and documents the current per-job AI bounds without overstating them as a monetary budget. Keep `WS-01-T01` queued until both live gates pass.
