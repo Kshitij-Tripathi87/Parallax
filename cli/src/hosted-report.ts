@@ -119,9 +119,10 @@ export function buildHostedReport(
   const analysisRunId = uuidEnv(env, 'PARALLAX_ANALYSIS_RUN_ID');
   const contractVersionId = uuidEnv(env, 'PARALLAX_CONTRACT_VERSION_ID');
   const analyzerName = requiredEnv(env, 'PARALLAX_ANALYZER_NAME');
+  const analyzerVersion = requiredEnv(env, 'PARALLAX_ANALYZER_VERSION');
   const adapterName = requiredEnv(env, 'PARALLAX_ADAPTER_NAME');
   const adapterVersion = requiredEnv(env, 'PARALLAX_ADAPTER_VERSION');
-  if (!/^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/u.test(analyzerName) ||
+  if (analyzerVersion !== cliVersion || !/^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/u.test(analyzerName) ||
     !/^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/u.test(adapterName) ||
     !/^[A-Za-z0-9][A-Za-z0-9._+-]{0,63}$/u.test(adapterVersion) ||
     pair.adapterId !== adapterName) {
@@ -163,7 +164,7 @@ export function buildHostedReport(
     commitSha,
     contractDigest: contractDigest as Digest,
     analyzerName,
-    analyzerVersion: cliVersion,
+    analyzerVersion,
     adapterName,
     adapterVersion,
     schemaVersion: 1,
@@ -250,6 +251,13 @@ export async function uploadHostedReport(
   }
   if (!report || typeof report !== 'object' || !uuid.test(report.snapshot?.context?.organizationId ?? '') ||
     report.snapshot.context.organizationId !== env.PARALLAX_ORGANIZATION_ID ||
+    report.snapshot.context.repositoryId !== env.PARALLAX_INTERNAL_REPOSITORY_ID ||
+    report.snapshot.context.analysisRunId !== env.PARALLAX_ANALYSIS_RUN_ID ||
+    report.snapshot.context.contractVersionId !== env.PARALLAX_CONTRACT_VERSION_ID ||
+    report.snapshot.context.analyzerName !== env.PARALLAX_ANALYZER_NAME ||
+    report.snapshot.context.analyzerVersion !== env.PARALLAX_ANALYZER_VERSION ||
+    report.snapshot.context.adapterName !== env.PARALLAX_ADAPTER_NAME ||
+    report.snapshot.context.adapterVersion !== env.PARALLAX_ADAPTER_VERSION ||
     report.repositoryId !== env.GITHUB_REPOSITORY_ID ||
     report.snapshot.context.commitSha !== env.GITHUB_SHA ||
     report.snapshot.context.repositoryLocator !== env.GITHUB_REPOSITORY ||
