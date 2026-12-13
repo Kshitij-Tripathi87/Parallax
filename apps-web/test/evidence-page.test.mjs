@@ -18,7 +18,7 @@ const hooks = registerHooks({
       : specifier === 'next/link' ? 'export default function Link({children}) { return children; }' : null;
     if (source) return { shortCircuit: true, url: `data:text/javascript,${encodeURIComponent(source)}` };
     // Next resolves extensionless TypeScript imports; plain Node needs the extension.
-    if (specifier.startsWith('.') && !/\.[cm]?[jt]sx?$/u.test(specifier)) return next(`${specifier}.ts`, context);
+    if (specifier.startsWith('.') && !/\.[cm]?[jt]sx?$/u.test(specifier)) {\n      return next(specifier.endsWith('/ExplanationPanel') ? `${specifier}.tsx` : `${specifier}.ts`, context);\n    }
     return next(specifier, context);
   },
   load(url, context, next) {
@@ -55,12 +55,10 @@ const mappedPath = { callSite: `sha256:${'d'.repeat(64)}`, edgeIds: [`sha256:${'
   provenanceIds: [record.id], confidence: 'uncertain' };
 
 async function render(t, responses) {
-  const old = process.env.PARALLAX_API_URL;
+  const previous = { PARALLAX_API_URL: process.env.PARALLAX_API_URL, PARALLAX_AI_UI_ENABLED: process.env.PARALLAX_AI_UI_ENABLED };
   process.env.PARALLAX_API_URL = 'https://parallax.example.invalid';
   t.after(() => {
-    if (old === undefined) delete process.env.PARALLAX_API_URL;
-    else process.env.PARALLAX_API_URL = old;
-  });
+    for (const [key, value] of Object.entries(previous)) {\n      if (value === undefined) delete process.env[key];\n      else process.env[key] = value;\n    }\n  });
   t.mock.method(globalThis, 'fetch', async (_url, options) => {
     assert.equal(options.cache, 'no-store');
     assert.equal(options.redirect, 'error');
