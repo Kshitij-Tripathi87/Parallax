@@ -101,7 +101,7 @@ test('builds a commit-bound customer-authorized OpenAPI report without source-co
   assert.equal(report.snapshot.nodes.filter(node => node.type === 'contract_change').length, 1);
   assert.equal(report.snapshot.nodes.filter(node => node.type === 'source_file').length, 0);
   assert.equal(report.snapshot.context.scope.languages[0], 'openapi');
-  assert.ok(report.snapshot.context.scope.limitations.some(value => value.includes('Source-code symbol mapping')));
+  assert.ok(report.snapshot.context.scope.limitations.some(value => value === 'SOURCE_CODE_MAPPING_NOT_ANALYZED'));
   assert.match(report.reportId, /^sha256:[0-9a-f]{64}$/u);
 });
 
