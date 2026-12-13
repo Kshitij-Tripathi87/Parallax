@@ -75,12 +75,15 @@ async function render(t, responses, searchParams = {}) {
 }
 
 test('unauthenticated workspace shows the sign-in action only when enabled', async t => {
-  process.env.PARALLAX_BROWSER_SIGN_IN = 'enabled';
   const previousSession = globalThis.__parallaxWorkspaceSession;
+  const previousSignIn = process.env.PARALLAX_BROWSER_SIGN_IN;
+  process.env.PARALLAX_BROWSER_SIGN_IN = 'enabled';
   delete globalThis.__parallaxWorkspaceSession;
   t.after(() => {
     if (previousSession === undefined) delete globalThis.__parallaxWorkspaceSession;
     else globalThis.__parallaxWorkspaceSession = previousSession;
+    if (previousSignIn === undefined) delete process.env.PARALLAX_BROWSER_SIGN_IN;
+    else process.env.PARALLAX_BROWSER_SIGN_IN = previousSignIn;
   });
   const calls = t.mock.method(globalThis, 'fetch', async () => assert.fail('must not call API without a session'));
   const html = renderToStaticMarkup(await WorkspacePage({ searchParams: Promise.resolve({}) }));
@@ -90,7 +93,6 @@ test('unauthenticated workspace shows the sign-in action only when enabled', asy
 });
 
 test('renders authorized workspace, repository and live change with evidence link', async t => {
-  const calls = [];
   const html = await render(t, [
     Response.json({ items: [organization] }),
     Response.json({ items: [repository] }),
