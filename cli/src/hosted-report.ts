@@ -1,6 +1,6 @@
 import { spawnSync } from 'node:child_process';
 import { assertFinalizedGraph, buildCustomerContractGraph, digest } from '../../packages/evidence-graph/src/index.ts';
-import type { GraphContext, GraphSnapshot } from '@parallax/evidence-contracts';
+import type { Digest, GraphContext, GraphSnapshot } from '@parallax/evidence-contracts';
 import { CliError, readBounded } from './files.ts';
 import { diffContracts } from './diff.ts';
 import { fingerprint, isObject, readSnapshot } from './openapi.ts';
@@ -161,7 +161,7 @@ export function buildHostedReport(
     repositoryId: internalRepositoryId,
     analysisRunId,
     commitSha,
-    contractDigest,
+    contractDigest: contractDigest as Digest,
     analyzerName,
     analyzerVersion: cliVersion,
     adapterName,
