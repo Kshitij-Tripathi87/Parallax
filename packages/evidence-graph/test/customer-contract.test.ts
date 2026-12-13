@@ -101,7 +101,7 @@ test('customer contract graph builder rejects synthetic mode and oversized chang
 
 
 test('customer graph records pinned Stripe mappings and TypeScript-resolved source call paths', () => {
-  const context = {
+  const stripeContext = {
     ...context,
     adapterName: 'stripe-node',
     adapterVersion: '14.25.0',
@@ -110,7 +110,7 @@ test('customer graph records pinned Stripe mappings and TypeScript-resolved sour
   const sourceDigest = digest('import Stripe from "stripe"; stripe.checkout.sessions.create({});');
   const changeId = digest({ rule: 'operation.removed', pointer: '/paths/~1v1~1checkout~1sessions/post' });
   const graph = buildCustomerContractGraph({
-    context,
+    context: stripeContext,
     contractVersion: '2026-12-13',
     reportDigestInput: { candidate: contractDigest, changeId, sourceDigest },
     limitations: ['STRIPE_NODE_14_25_0', 'SDK_PROPERTY_FLOW_NOT_ANALYZED'],
