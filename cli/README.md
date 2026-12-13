@@ -17,9 +17,10 @@ node cli/src/index.ts analyze
 The first hosted report path is deliberately limited to one configured OpenAPI
 pair. It creates a `customer_authorized` graph containing repository, exact
 commit, analysis run, candidate contract version, contract operations and
-structural changes. It does **not** claim source-code symbol mapping, SDK
-resolution, test discovery or runtime impact. Those remain explicit
-limitations in the graph and its provenance.
+structural changes. Its limitation codes include `OPENAPI_CONTRACT_ONLY`,
+`SOURCE_CODE_MAPPING_NOT_ANALYZED`, `SDK_RESOLUTION_NOT_ANALYZED`,
+`TEST_DISCOVERY_NOT_ANALYZED` and `RUNTIME_IMPACT_NOT_ASSESSED`. These state
+explicitly that no SDK/source/test impact is being claimed.
 
 ```sh
 node cli/src/index.ts report build parallax.config.json --output .parallax/report.json
