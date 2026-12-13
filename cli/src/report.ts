@@ -1,8 +1,9 @@
 import { createRequire } from 'node:module';
 import { resolve } from 'node:path';
 import type { GraphContext, GraphSnapshot } from '../../packages/evidence-contracts/src/index.ts';
+import { assertFinalizedGraph } from '../../packages/evidence-graph/src/index.ts';
 import { buildCustomerContractGraph, digest } from '../../packages/evidence-graph/src/index.ts';
-import { CliError } from './files.ts';
+import { CliError, readBounded } from './files.ts';
 import { diffContracts } from './diff.ts';
 import { fingerprint, readSnapshot } from './openapi.ts';
 import { gitContext, inventoryRepository } from './repository.ts';
@@ -272,7 +273,7 @@ async function githubOidcToken(env: NodeJS.ProcessEnv): Promise<string> {
 export async function uploadCustomerReport(path: string, env: NodeJS.ProcessEnv = process.env): Promise<unknown> {
   let artifact: CustomerReportArtifact;
   try {
-    artifact = JSON.parse((await import('./files.ts')).readBounded(path, 40 * 1024 * 1024)) as CustomerReportArtifact;
+    artifact = JSON.parse(readBounded(path, 40 * 1024 * 1024)) as CustomerReportArtifact;
   } catch {
     throw new CliError('Could not read the report artifact as bounded UTF-8 JSON.', 2);
   }
@@ -281,6 +282,11 @@ export async function uploadCustomerReport(path: string, env: NodeJS.ProcessEnv 
     throw new CliError('Report artifact is not a supported customer report.', 2);
   }
   const snapshot = artifact.snapshot;
+  try {
+    assertFinalizedGraph(snapshot, snapshot.context);
+  } catch {
+    throw new CliError('Report graph failed local integrity verification.', 4);
+  }
   if (snapshot.context.organizationId !== required(env, 'PARALLAX_ORGANIZATION_ID', uuid) ||
     snapshot.context.repositoryId !== required(env, 'PARALLAX_INTERNAL_REPOSITORY_ID', uuid) ||
     snapshot.context.analysisRunId !== required(env, 'PARALLAX_ANALYSIS_RUN_ID', uuid) ||
@@ -289,9 +295,13 @@ export async function uploadCustomerReport(path: string, env: NodeJS.ProcessEnv 
     snapshot.context.repositoryLocator !== required(env, 'GITHUB_REPOSITORY', /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/u)) {
     throw new CliError('Report artifact does not match the current GitHub Actions context.', 4);
   }
+  const expectedRunId = required(env, 'GITHUB_RUN_ID', /^[1-9][0-9]{0,19}$/u);
+  const expectedAttempt = Number(required(env, 'GITHUB_RUN_ATTEMPT', /^[1-9][0-9]{0,9}$/u));
   if (!uuid.test(artifact.identity.organizationId) || artifact.identity.organizationId !== snapshot.context.organizationId ||
-    !key.test(artifact.reportId) || artifact.identity.runId !== required(env, 'GITHUB_RUN_ID', /^[1-9][0-9]{0,19}$/u) ||
-    artifact.identity.runAttempt !== Number(required(env, 'GITHUB_RUN_ATTEMPT', /^[1-9][0-9]{0,9}$/u)) ||
+    !key.test(artifact.reportId) || artifact.reportId !== `parallax-${expectedRunId}-${expectedAttempt}` ||
+    artifact.identity.githubRepositoryId !== required(env, 'GITHUB_REPOSITORY_ID', /^[1-9][0-9]{0,19}$/u) ||
+    artifact.identity.runId !== expectedRunId ||
+    artifact.identity.runAttempt !== expectedAttempt ||
     artifact.identity.ref !== required(env, 'GITHUB_REF', /^refs\/(?:heads|tags)\/[A-Za-z0-9._/-]+$/u) ||
     artifact.identity.workflowRef !== required(env, 'GITHUB_WORKFLOW_REF', /^[A-Za-z0-9_.\/-]+@refs\/(?:heads|tags)\/[A-Za-z0-9._/-]+$/u)) {
     throw new CliError('Report artifact is not bound to the current workflow attempt.', 4);
