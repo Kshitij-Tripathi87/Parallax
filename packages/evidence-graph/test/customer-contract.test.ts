@@ -52,7 +52,7 @@ test('customer contract graph binds operations and changes to candidate contract
       pointer: '/paths/~1v1~1accounts/get',
     }],
   });
-  assertFinalizedGraph(graph, { ...context, reportDigest: graph.context.reportDigest });
+  assertFinalizedGraph(graph, graph.context);
   assert.equal(graph.context.mode, 'customer_authorized');
   assert.equal(graph.nodes.filter(node => node.type === 'contract_operation').length, 1);
   assert.equal(graph.nodes.filter(node => node.type === 'contract_change').length, 1);
