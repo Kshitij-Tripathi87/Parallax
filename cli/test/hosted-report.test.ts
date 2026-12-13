@@ -87,6 +87,110 @@ function fixture() {
   }
 }
 
+
+function stripeFixture() {
+  const root = mkdtempSync(join(tmpdir(), 'parallax-stripe-hosted-report-'));
+  try {
+    git(root, ['init', '--quiet']);
+    git(root, ['config', 'user.name', 'Parallax Test']);
+    git(root, ['config', 'user.email', 'parallax-test@example.invalid']);
+    writeFileSync(join(root, '.gitignore'), 'node_modules/\\n');
+    writeFileSync(join(root, 'package-lock.json'), JSON.stringify({
+      name: 'stripe-hosted-fixture',
+      lockfileVersion: 3,
+      packages: {
+        '': { name: 'stripe-hosted-fixture' },
+        'node_modules/stripe': { version: '14.25.0', integrity: 'sha512-' + 'a'.repeat(32) },
+      },
+    }));
+    writeFileSync(join(root, 'baseline.openapi.json'), JSON.stringify({
+      openapi: '3.1.0',
+      info: { title: 'Stripe API', version: '2025-01-01' },
+      paths: {
+        '/v1/checkout/sessions': { post: { operationId: 'createCheckoutSession', responses: { '200': { description: 'Checkout session' } } } },
+        '/v1/billing_portal/sessions': { post: { operationId: 'createBillingPortalSession', responses: { '200': { description: 'Billing portal session' } } } },
+      },
+    }));
+    writeFileSync(join(root, 'candidate.openapi.json'), JSON.stringify({
+      openapi: '3.1.0',
+      info: { title: 'Stripe API', version: '2026-12-13' },
+      paths: {},
+    }));
+    mkdirSync(join(root, 'src'), { recursive: true });
+    writeFileSync(join(root, 'src', 'billing.ts'), `import Stripe from 'stripe';
+const stripe = new Stripe('sk_test');
+stripe.checkout.sessions.create({ customer: 'cus_123' });
+stripe.billingPortal.sessions.create({ customer: 'cus_123' });
+`);
+    writeFileSync(join(root, 'src', 'lookalike.ts'), `const fake = { checkout: { sessions: { create(_input: unknown): unknown { return null; } } } };
+fake.checkout.sessions.create({});
+`);
+
+    const stripeRoot = join(root, 'node_modules', 'stripe');
+    mkdirSync(join(stripeRoot, 'types', 'Checkout'), { recursive: true });
+    mkdirSync(join(stripeRoot, 'types', 'BillingPortal'), { recursive: true });
+    mkdirSync(join(stripeRoot, 'cjs', 'resources', 'Checkout'), { recursive: true });
+    mkdirSync(join(stripeRoot, 'cjs', 'resources', 'BillingPortal'), { recursive: true });
+    writeFileSync(join(stripeRoot, 'package.json'), JSON.stringify({ name: 'stripe', version: '14.25.0' }));
+    writeFileSync(join(stripeRoot, 'types', 'index.d.ts'), `import { SessionsResource as CheckoutSessions } from './Checkout/SessionsResource';
+import { SessionsResource as BillingPortalSessions } from './BillingPortal/SessionsResource';
+export default class Stripe {
+  constructor(key: string);
+  checkout: { sessions: CheckoutSessions };
+  billingPortal: { sessions: BillingPortalSessions };
+}
+`);
+    writeFileSync(join(stripeRoot, 'types', 'Checkout', 'SessionsResource.d.ts'),
+      'export declare class SessionsResource { create(params: unknown): unknown; }\\n');
+    writeFileSync(join(stripeRoot, 'types', 'BillingPortal', 'SessionsResource.d.ts'),
+      'export declare class SessionsResource { create(params: unknown): unknown; }\\n');
+    writeFileSync(join(stripeRoot, 'cjs', 'resources', 'Checkout', 'Sessions.js'),
+      `exports.Sessions = { create: stripeMethod({ method: 'POST', fullPath: '/v1/checkout/sessions' }) };\\n`);
+    writeFileSync(join(stripeRoot, 'cjs', 'resources', 'BillingPortal', 'Sessions.js'),
+      `exports.Sessions = { create: stripeMethod({ method: 'POST', fullPath: '/v1/billing_portal/sessions' }) };\\n`);
+
+    git(root, ['add', '.gitignore', 'package-lock.json', 'baseline.openapi.json', 'candidate.openapi.json', 'src']);
+    git(root, ['commit', '--quiet', '-m', 'stripe source fixture']);
+    const sha = git(root, ['rev-parse', 'HEAD']);
+    const env = {
+      ...process.env,
+      GITHUB_ACTIONS: 'true',
+      GITHUB_REPOSITORY: 'example/service',
+      GITHUB_REPOSITORY_ID: '123456789',
+      GITHUB_REF: 'refs/heads/main',
+      GITHUB_SHA: sha,
+      GITHUB_WORKFLOW_REF: 'example/service/.github/workflows/parallax.yml@refs/heads/main',
+      GITHUB_RUN_ID: '987654321',
+      GITHUB_RUN_ATTEMPT: '1',
+      PARALLAX_ORGANIZATION_ID: ids.organization,
+      PARALLAX_INTERNAL_REPOSITORY_ID: ids.repository,
+      PARALLAX_ANALYSIS_RUN_ID: ids.analysisRun,
+      PARALLAX_CONTRACT_VERSION_ID: ids.contractVersion,
+      PARALLAX_ANALYZER_NAME: 'parallax',
+      PARALLAX_ANALYZER_VERSION: '0.1.0',
+      PARALLAX_ADAPTER_NAME: 'stripe-node',
+      PARALLAX_ADAPTER_VERSION: '14.25.0',
+    };
+    const stripeConfig: HostedConfig = {
+      ...config,
+      contracts: [{ ...config.contracts[0], adapterId: 'stripe-node' }],
+      analysis: {
+        ...config.analysis,
+        includeRoots: ['src'],
+        excludeRoots: [],
+        includeTests: true,
+        exclude: [],
+        maxTotalBytes: 16 * 1024 * 1024,
+      },
+    };
+    const report = buildHostedReport(stripeConfig, root, '0.1.0', env, new Date('2026-12-13T09:00:00.000Z'));
+    return { root, env, report, stripeConfig };
+  } catch (error) {
+    rmSync(root, { recursive: true, force: true });
+    throw error;
+  }
+}
+
 test('builds a commit-bound customer-authorized OpenAPI report without source-code claims', t => {
   const { root, env, report } = fixture();
   t.after(() => rmSync(root, { recursive: true, force: true }));
@@ -104,6 +208,31 @@ test('builds a commit-bound customer-authorized OpenAPI report without source-co
   assert.equal(report.snapshot.context.scope.languages[0], 'openapi');
   assert.ok(report.snapshot.context.scope.limitations.some(value => value === 'SOURCE_CODE_MAPPING_NOT_ANALYZED'));
   assert.match(report.reportId, /^sha256:[0-9a-f]{64}$/u);
+});
+
+
+test('builds exact Stripe 14.25.0 source-to-contract paths and rejects lookalikes', t => {
+  const { root, env, report } = stripeFixture();
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const graph = report.snapshot;
+  assert.equal(graph.context.adapterName, 'stripe-node');
+  assert.equal(graph.context.adapterVersion, '14.25.0');
+  assert.deepEqual(graph.context.scope.languages, ['openapi', 'typescript']);
+  assert.equal(graph.context.scope.fileCount, 2);
+  assert.equal(graph.nodes.filter(node => node.type === 'sdk_package').length, 1);
+  assert.equal(graph.nodes.filter(node => node.type === 'sdk_version').length, 1);
+  assert.equal(graph.nodes.filter(node => node.type === 'sdk_operation').length, 2);
+  assert.equal(graph.nodes.filter(node => node.type === 'source_file').length, 1);
+  assert.equal(graph.nodes.filter(node => node.type === 'call_site').length, 2);
+  assert.equal(graph.edges.filter(edge => edge.type === 'MAPS_TO').length, 2);
+  assert.equal(graph.edges.filter(edge => edge.type === 'USES').length, 2);
+  assert.ok(graph.edges.some(edge => edge.type === 'ANALYZED_AT' && edge.evidenceClass === 'source_location'));
+  assert.ok(graph.nodes.every(node => node.type !== 'call_site' || node.attributes.location.path === 'src/billing.ts'));
+  assert.ok(!graph.context.scope.limitations.includes('SOURCE_CODE_MAPPING_NOT_ANALYZED'));
+  assert.ok(!graph.context.scope.limitations.includes('SDK_RESOLUTION_NOT_ANALYZED'));
+  assert.ok(graph.context.scope.limitations.includes('SDK_PROPERTY_FLOW_NOT_ANALYZED'));
+  assert.equal(report.repositoryId, '123456789');
+  assert.equal(report.snapshot.context.commitSha, env.GITHUB_SHA);
 });
 
 test('requires the GitHub checkout SHA and a clean working tree', t => {
