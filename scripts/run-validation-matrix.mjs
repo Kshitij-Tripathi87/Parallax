@@ -56,6 +56,7 @@ await writeFile(output, JSON.stringify(inventory, null, 2));
 console.log(JSON.stringify({ ...counts, publishedRows: inventory.cases.length,
   namedAttested: [...namedResults.values()].filter(result => result.status === 'passed').length }));
 if (process.env.PARALLAX_MATRIX_REQUIRE_ALL === '1') {
+  const open = inventory.cases.filter(entry => entry.status !== 'passed' && entry.status !== 'passed_local');
   const catalog = JSON.parse(await readFile(resolve('packages/impact-engine/test/matrix-catalog.json'), 'utf8'));
   const expectedCaseCount = catalog.combinationCount + catalog.namedCases.length;
   const uniqueCaseIds = new Set(inventory.cases.map(entry => entry.testId));

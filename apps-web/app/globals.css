@@ -1078,7 +1078,7 @@ button.data-table__row:hover { background: var(--p-bg-252a30); }
   border-top: 1px solid var(--line);
 }
 .live-verification__name { font-weight: 600; }
-.live-verification__result { color: var(--text-2); font-variant-numeric: tabular-nums; }
+.live-verification__result { color: var(--text); font-variant-numeric: tabular-nums; }
 .live-verification code { overflow-wrap: anywhere; }
 @media (max-width: 620px) {
   .live-verification__checks li { grid-template-columns: 1fr auto; }
