@@ -208,6 +208,10 @@ through migration `0015_supersedes_edges.sql`. This is graph-history metadata,
 not an assertion that the newer node has been verified.
 
 
+## Live staging qualification
+
+Use [the staging qualification checklist](46_STAGING_QUALIFICATION.md) for the browser OIDC sign-in and gateway-backed explanation gates. The checklist distinguishes locally testable behavior from live trust-boundary evidence and documents the current per-job AI bounds without overstating them as a monetary budget. Keep `WS-01-T01` queued until both live gates pass.
+
 ## Authenticated workspace discovery
 
 The API exposes `GET /v1/organizations` to list organizations for the signed-in user and `GET /v1/organizations/:orgId/repositories` to list repositories for which the user has an explicit `repository_read_grants` row. Both endpoints use the opaque console session cookie, transaction-local user/tenant context and `Cache-Control: private, no-store`. Organization membership alone does not grant repository visibility. The API runtime role therefore needs SELECT on `organizations`; the table's existing RLS policy limits visible rows to the authenticated user's memberships. Reapply `runtime-grants.sql` as the migration administrator when deploying this permission change.
