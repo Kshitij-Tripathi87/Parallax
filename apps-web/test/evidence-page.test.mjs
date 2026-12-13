@@ -187,7 +187,7 @@ test('an unauthenticated visit offers sign-in only when browser sign-in is enabl
   process.env.PARALLAX_BROWSER_SIGN_IN = 'enabled';
   const enabled = await page();
   assert.match(enabled, /Sign in to view this change/u);
-  assert.match(enabled, /<form action="\/v1\/auth\/start" method="get"/u);
+  assert.match(enabled, /<form[^>]*action="\/v1\/auth\/start"[^>]*method="get"/u);
   assert.match(enabled, /<button type="submit">Sign in<\/button>/u);
 });
 
