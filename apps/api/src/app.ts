@@ -15,6 +15,10 @@ export type AppOptions = {
   signIn?: SignIn;
   explanationJobs?: ReturnType<typeof postgresExplanationJobs>;
   evidenceRevision?: EvidenceRevision;
+  workspaceReads?: {
+    organizations(cookie: string | undefined): Promise<unknown>;
+    repositories(organizationId: string, cookie: string | undefined): Promise<unknown>;
+  };
 };
 
 export function createApi(options: AppOptions) {
@@ -88,6 +92,17 @@ export function createApi(options: AppOptions) {
     const receipt = await options.intake.persist(req.params.orgId, identity, body, idempotencyKey, req.id);
     return reply.code(202).send(receipt);
   });
+  const workspaceReads = options.workspaceReads;
+  if (workspaceReads) {
+    app.get('/v1/organizations', async (req, reply) => {
+      reply.header('Cache-Control', 'private, no-store');
+      return workspaceReads.organizations(req.headers.cookie);
+    });
+    app.get<{ Params: { orgId: string } }>('/v1/organizations/:orgId/repositories', async (req, reply) => {
+      reply.header('Cache-Control', 'private, no-store');
+      return workspaceReads.repositories(req.params.orgId, req.headers.cookie);
+    });
+  }
   const base = '/v1/organizations/:orgId/repositories/:repoId';
   const revision = options.evidenceRevision;
   if (revision) {
