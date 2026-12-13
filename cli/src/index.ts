@@ -1,12 +1,13 @@
 #!/usr/bin/env node
-import { writeFileSync, realpathSync, statSync } from 'node:fs';
-import { dirname, resolve } from 'node:path';
+import { mkdirSync, writeFileSync, realpathSync, statSync } from 'node:fs';
+import { dirname, relative, resolve, sep } from 'node:path';
 import { createRequire } from 'node:module';
 import type { ValidateFunction } from 'ajv';
 import { CliError, readBounded } from './files.ts';
 import { diffContracts } from './diff.ts';
 import { fingerprint, readSnapshot, validationError } from './openapi.ts';
 import { gitContext, inventoryRepository } from './repository.ts';
+import { buildCustomerReport, uploadCustomerReport } from './report.ts';
 
 const require = createRequire(import.meta.url);
 const { version } = require('../package.json');
@@ -92,7 +93,7 @@ function init(): void {
   }
 }
 
-function main(args: string[]): void {
+async function main(args: string[]): Promise<void> {
   const [command, action, first, second] = args;
   if (!command || (command === '--help' && args.length === 1)) {
     process.stdout.write(help);
@@ -132,8 +133,57 @@ function main(args: string[]): void {
         comparison: compareFiles(pair.baseline, pair.candidate, root, pair.id),
       })),
     });
+  } else if (command === 'report' && action === 'build') {
+    let configPath = configName;
+    let outputPath: string | undefined;
+    let configSeen = false;
+    for (let index = 2; index < args.length; index++) {
+      const value = args[index];
+      if (value === '--output' && args[index + 1]) {
+        if (outputPath) throw new CliError('Specify --output only once.', 2);
+        outputPath = args[++index];
+      } else if (value.startsWith('--') || configSeen) {
+        throw new CliError('Invalid report build arguments.', 2);
+      } else {
+        configPath = value;
+        configSeen = true;
+      }
+    }
+    const { config, root } = loadConfig(configPath);
+    if ((config.policy && Object.keys(config.policy).length) || config.output.format !== 'json') {
+      throw new CliError('Hosted report build currently requires no policy block and JSON output.', 4);
+    }
+    const artifact = buildCustomerReport(config, root);
+    const target = resolve(root, outputPath ?? `.parallax/reports/${artifact.reportId}.json`);
+    const location = relative(root, target);
+    if (!location || location === '..' || location.startsWith(`..${sep}`) || location.startsWith(sep)) {
+      throw new CliError('Report output must remain inside the configured repository.', 2);
+    }
+    try {
+      mkdirSync(dirname(target), { recursive: true });
+      const directory = realpathSync(dirname(target));
+      const directoryRelative = relative(root, directory);
+      if (directoryRelative === '..' || directoryRelative.startsWith(`..${sep}`) || directoryRelative.startsWith(sep)) {
+        throw new Error('Output directory escaped the repository.');
+      }
+      writeFileSync(target, `${JSON.stringify(artifact, null, 2)}\\n`, { flag: 'wx', mode: 0o600 });
+    } catch {
+      throw new CliError('Could not create the report artifact without overwriting an existing file.', 2);
+    }
+    print({
+      created: true,
+      reportId: artifact.reportId,
+      file: location.split(sep).join('/'),
+      graphDigest: artifact.snapshot.digest,
+      changes: artifact.contractPair.changeCount,
+      sourceImpact: 'not_analyzed',
+      testCoverage: 'not_analyzed',
+      limitations: artifact.limitations,
+    });
+  } else if (command === 'report' && action === 'upload' && first === '--file' && second && args.length === 4) {
+    print(await uploadCustomerReport(second));
   } else if (['report', 'upload', 'verify'].includes(command)) {
-    throw new CliError('Command unavailable in this local contract analysis build.', 4);
+    throw new CliError('Invalid or unavailable report command. Run parallax --help for supported usage.', 4);
   } else {
     throw new CliError('Invalid arguments. Run parallax --help for usage.', 2);
   }
