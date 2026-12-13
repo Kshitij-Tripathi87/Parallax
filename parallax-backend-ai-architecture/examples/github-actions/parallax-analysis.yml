@@ -1,29 +1,39 @@
-name: Parallax Dependency Analysis
+name: Parallax Contract Evidence
 on:
-  pull_request:
-  push:
-    branches: [main]
+  workflow_dispatch:
+
 permissions:
   contents: read
   id-token: write
+
 jobs:
   parallax-analysis:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
       contents: read
       id-token: write
+    env:
+      PARALLAX_ORGANIZATION_ID: ${{ vars.PARALLAX_ORGANIZATION_ID }}
+      PARALLAX_INTERNAL_REPOSITORY_ID: ${{ vars.PARALLAX_INTERNAL_REPOSITORY_ID }}
+      PARALLAX_ANALYSIS_RUN_ID: ${{ vars.PARALLAX_ANALYSIS_RUN_ID }}
+      PARALLAX_CONTRACT_VERSION_ID: ${{ vars.PARALLAX_CONTRACT_VERSION_ID }}
+      PARALLAX_ANALYZER_NAME: ${{ vars.PARALLAX_ANALYZER_NAME }}
+      PARALLAX_ANALYZER_VERSION: ${{ vars.PARALLAX_ANALYZER_VERSION }}
+      PARALLAX_ADAPTER_NAME: ${{ vars.PARALLAX_ADAPTER_NAME }}
+      PARALLAX_ADAPTER_VERSION: ${{ vars.PARALLAX_ADAPTER_VERSION }}
+      PARALLAX_API_BASE_URL: ${{ vars.PARALLAX_API_BASE_URL }}
+      PARALLAX_CI_AUDIENCE: ${{ vars.PARALLAX_CI_AUDIENCE }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
-          node-version: '26'
-      - run: npm ci
-      - name: Run Parallax analysis
-        run: npx @parallax/cli scan --config parallax.config.json --output parallax-report.json
-      - name: Upload sanitized report using OIDC
-        run: npx @parallax/cli report upload --file parallax-report.json --oidc
-        env:
-          PARALLAX_API_BASE_URL: ${{ vars.PARALLAX_API_BASE_URL }}
-          PARALLAX_WORKFLOW_ID: ${{ vars.PARALLAX_WORKFLOW_ID }}
+          node-version: '26.13.0'
+      - name: Install workspace dependencies
+        run: npm ci
+      - name: Build customer-authorized contract graph
+        run: node cli/src/index.ts report build parallax.config.json --output .parallax/report.json
+      - name: Submit graph using GitHub Actions OIDC
+        run: node cli/src/index.ts report upload --file .parallax/report.json

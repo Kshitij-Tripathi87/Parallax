@@ -42,7 +42,20 @@
         "allowExternalRefs": { "const": false, "description": "External references are disabled in local alpha." },
         "maxFiles": { "type": "integer", "minimum": 1, "maximum": 200000, "default": 20000 },
         "maxFileBytes": { "type": "integer", "minimum": 1024, "maximum": 10485760, "default": 2097152 },
-        "exclude": { "type": "array", "items": { "type": "string" }, "default": ["node_modules/**", "dist/**", "build/**", "coverage/**", ".git/**"] }
+        "exclude": { "type": "array", "items": { "type": "string" }, "default": ["node_modules/**", "dist/**", "build/**", "coverage/**", ".git/**"] },
+        "includeRoots": {
+          "type": "array", "items": { "type": "string", "minLength": 1 },
+          "default": ["."],
+          "description": "Repository-relative roots included in the signed graph scope. Use directory paths, not glob patterns."
+        },
+        "excludeRoots": {
+          "type": "array", "items": { "type": "string", "minLength": 1 },
+          "default": [],
+          "description": "Repository-relative directory roots excluded from the signed graph scope. Use directory paths, not glob patterns."
+        },
+        "maxTotalBytes": {
+          "type": "integer", "minimum": 1024, "maximum": 268435456, "default": 67108864
+        }
       }
     },
     "policy": {
