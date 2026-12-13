@@ -169,19 +169,25 @@ export default async function WorkspacePage({ searchParams }: { searchParams: Pr
               <h2 id="workspace-context-heading">{selectedOrg?.name ?? 'Select a workspace'}</h2>
               <p>{selected?.fullName ?? 'Choose an authorized repository to inspect its changes.'}</p>
             </div>
-            {organizations.length > 0 && <form action="/workspace" method="get" className="workspace-selectors">
-              <label>Workspace
-                <select name="org" defaultValue={selectedOrganization}>
-                  {organizations.map(item => <option key={item.id} value={item.id}>{item.name} · {item.role}</option>)}
-                </select>
-              </label>
-              <label>Repository
-                <select name="repo" defaultValue={selectedRepository} disabled={repositories.length === 0}>
-                  {repositories.map(item => <option key={item.id} value={item.id}>{item.fullName}</option>)}
-                </select>
-              </label>
-              <button type="submit">Open repository</button>
-            </form>}
+            {organizations.length > 0 && <div className="workspace-selectors">
+              <form action="/workspace" method="get" className="workspace-selector-form">
+                <label>Workspace
+                  <select name="org" defaultValue={selectedOrganization}>
+                    {organizations.map(item => <option key={item.id} value={item.id}>{item.name} · {item.role}</option>)}
+                  </select>
+                </label>
+                <button type="submit">Open workspace</button>
+              </form>
+              <form action="/workspace" method="get" className="workspace-selector-form">
+                <input type="hidden" name="org" value={selectedOrganization} />
+                <label>Repository
+                  <select name="repo" defaultValue={selectedRepository} disabled={repositories.length === 0}>
+                    {repositories.map(item => <option key={item.id} value={item.id}>{item.fullName}</option>)}
+                  </select>
+                </label>
+                <button type="submit" disabled={repositories.length === 0}>Open repository</button>
+              </form>
+            </div>}
           </section>
 
           <section className="workspace-changes" aria-labelledby="workspace-changes-heading">
