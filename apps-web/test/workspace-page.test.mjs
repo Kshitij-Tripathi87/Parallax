@@ -105,6 +105,8 @@ test('renders authorized workspace, repository and live change with evidence lin
     Response.json({ items: [repository] }),
     Response.json({ items: [change] }),
   ], { org: orgId, repo: repoId });
+  assert.equal((html.match(/workspace-selector-form/g) ?? []).length, 2);
+  assert.ok(html.includes('type="hidden" name="org"'));
   for (const value of [
     'Northstar', 'northstar/billing', 'GET /v1/customers/{id}', 'Structural risk: high',
     'Source impact: probable', 'Verification: passed', 'confirmed by user mapping', 'Inspect evidence',
