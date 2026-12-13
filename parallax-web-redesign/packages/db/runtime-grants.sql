@@ -3,7 +3,7 @@
 -- Credential creation and rotation belong to the deployment identity system.
 BEGIN;
 GRANT USAGE ON SCHEMA public TO :"api_role";
-GRANT SELECT ON github_installations, repositories, trusted_workflows,
+GRANT SELECT ON organizations, github_installations, repositories, trusted_workflows,
   memberships, repository_read_grants, graph_snapshots, graph_nodes, graph_node_provenance,
   graph_edges, evidence_provenance, impact_assessments, impact_evidence_links,
   contract_changes, contract_sources, repository_integration_mappings TO :"api_role";
