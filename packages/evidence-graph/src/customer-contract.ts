@@ -36,7 +36,7 @@ export function buildCustomerContractGraph(input: CustomerContractGraphInput): G
     throw new GraphError('GRAPH_SCOPE_MISMATCH');
   }
   if (!contractVersion || contractVersion.length > 256 || changes.length > 16 ||
-    limitations.length === 0 || new Set(changes.map(change => change.id)).size !== changes.length) {
+    limitations.length === 0 || limitations.some(value => !/^[A-Za-z0-9][A-Za-z0-9._:@/-]*$/u.test(value)) || new Set(changes.map(change => change.id)).size !== changes.length) {
     throw new GraphError('GRAPH_LIMIT_EXCEEDED');
   }
   for (const change of changes) {
