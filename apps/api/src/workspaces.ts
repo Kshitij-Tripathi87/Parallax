@@ -3,7 +3,7 @@ import type { Pool, PoolClient } from 'pg';
 import { IntakeError } from './intake.ts';
 
 const uuid = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/u;
-const sessionPattern = /(?:^|;\\s*)__Host-parallax-session=([A-Za-z0-9_-]{43})(?=;|$)/gu;
+const sessionPattern = /(?:^|;\s*)__Host-parallax-session=([A-Za-z0-9_-]{43})(?=;|$)/gu;
 
 function rejectHidden(): never {
   throw new IntakeError(404, 'ACCESS_DENIED');
