@@ -16,6 +16,7 @@ import { createApi } from '../src/app.ts';
 import { postgresEvidenceRevision } from '../src/evidence-stream.ts';
 import { postgresIntakeStore, type Submission } from '../src/intake.ts';
 import { postgresGraphReads } from '../src/reads.ts';
+import { postgresWorkspaceReads } from '../src/workspaces.ts';
 import { createCiVerifier, type CiIdentity } from '../src/oidc.ts';
 
 const database = process.env.PARALLAX_TEST_DATABASE_URL;
@@ -82,7 +83,7 @@ test('PAR-EG-X-011 PAR-EG-X-012 PAR-EG-X-019 native PostgreSQL binds replay, rol
     [createHash('sha256').update(token).digest('hex'), user]);
     await client.query(`CREATE ROLE ${testRole} NOLOGIN NOSUPERUSER NOBYPASSRLS;
       GRANT USAGE ON SCHEMA public TO ${testRole};
-      GRANT SELECT ON github_installations,repositories,trusted_workflows,ci_report_intake,memberships,
+      GRANT SELECT ON organizations,github_installations,repositories,trusted_workflows,ci_report_intake,memberships,
         repository_read_grants,graph_snapshots TO ${testRole};
       GRANT INSERT ON ci_report_intake,audit_events,outbox_events TO ${testRole};
       GRANT SELECT ON ci_graph_reviews,ci_graph_promotions,analysis_runs,graph_nodes,graph_node_provenance,
@@ -257,6 +258,7 @@ test('PAR-EG-X-011 PAR-EG-X-012 PAR-EG-X-019 native PostgreSQL binds replay, rol
     await bossQueue.complete(graphQueue, queued[0]!.id);
 
     const reads = postgresGraphReads(appPool);
+    const workspaceReads = postgresWorkspaceReads(appPool);
     const query = { kind: 'summary' as const, organizationId: org, repositoryId: repo, runId: run, query: {},
       cookie: `__Host-parallax-session=${token}` };
     await t.test('PAR-EG-111-001 PAR-EG-112-002 read authorization needs both membership and a repository grant', async () => {
@@ -270,6 +272,14 @@ test('PAR-EG-X-011 PAR-EG-X-012 PAR-EG-X-019 native PostgreSQL binds replay, rol
       }
     });
     await client.query('INSERT INTO repository_read_grants (organization_id,repository_id,user_id) VALUES ($1,$2,$3)', [org, repo, user]);
+    const visibleOrganizations = await workspaceReads.organizations(query.cookie) as { items: Array<{ id: string; name: string; role: string }> };
+    assert.deepEqual(visibleOrganizations.items.map(item => ({ id: item.id, name: item.name, role: item.role })),
+      [{ id: org, name: 'Test organization', role: 'member' }]);
+    const visibleRepositories = await workspaceReads.repositories(org, query.cookie) as { items: Array<{ id: string; fullName: string }> };
+    assert.deepEqual(visibleRepositories.items.map(item => ({ id: item.id, fullName: item.fullName })),
+      [{ id: repo, fullName: 'fixture/sample' }]);
+    await assert.rejects(workspaceReads.organizations(undefined), /AUTH_REQUIRED/u);
+    await assert.rejects(workspaceReads.repositories(randomUUID(), query.cookie), /ACCESS_DENIED/u);
     await assert.rejects(reads(query), /ACCESS_DENIED/u);
     await client.query('BEGIN');
     await client.query("SELECT set_config('app.current_organization_id',$1,true),set_config('app.current_user_id',$2,true)", [org, user]);
@@ -361,8 +371,21 @@ test('PAR-EG-X-011 PAR-EG-X-012 PAR-EG-X-019 native PostgreSQL binds replay, rol
       } finally { isolated.release(); }
     });
     await t.test('PAR-EG-113-003 PAR-EG-114-004 PAR-EG-115-005 PAR-EG-116-006 PAR-EG-117-007 PAR-EG-119-009 PAR-EG-X-013 scope and DTO checks run on HTTP reads', async subtest => {
-      const app = createApi({ ready: async () => true, readGraph: reads, verifyCi: async () => actor, intake: store });
+      const app = createApi({ ready: async () => true, readGraph: reads, workspaceReads, verifyCi: async () => actor, intake: store });
       try {
+        const organizationsResponse = await app.inject({ url: '/v1/organizations', headers: { cookie: query.cookie } });
+        assert.equal(organizationsResponse.statusCode, 200, organizationsResponse.body);
+        assert.equal(organizationsResponse.headers['cache-control'], 'private, no-store');
+        assert.deepEqual(organizationsResponse.json().items.map((item: { id: string }) => item.id), [org]);
+        const repositoriesResponse = await app.inject({
+          url: `/v1/organizations/${org}/repositories`, headers: { cookie: query.cookie },
+        });
+        assert.equal(repositoriesResponse.statusCode, 200, repositoriesResponse.body);
+        assert.deepEqual(repositoriesResponse.json().items.map((item: { id: string }) => item.id), [repo]);
+        const deniedWorkspace = await app.inject({ url: `/v1/organizations/${randomUUID()}/repositories`,
+          headers: { cookie: query.cookie } });
+        assert.equal(deniedWorkspace.statusCode, 404);
+
         const prefix = `/v1/organizations/${org}/repositories/${repo}/analysis-runs/${run}/graph`;
         const get = (url: string, cookie = query.cookie) => app.inject({ url, headers: { cookie } });
         const response = await get(`${prefix}/edges?limit=1`);
