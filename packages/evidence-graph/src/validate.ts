@@ -129,7 +129,7 @@ export function assertFinalizedGraph(input: unknown, expectedContext: GraphConte
       const relation = relations[edge.type];
       if (!relation.from.includes(source.type) || !relation.to.includes(target.type)) throw new GraphError('GRAPH_INVALID_RELATION');
       if (edge.type === 'CONTAINS' && !(
-        source.type === 'contract_version' && contractNodes.includes(target.type) && edge.evidenceClass === 'contract_parser' ||
+        source.type === 'contract_version' && contractNodes.includes(target.type) ||
         source.type === 'sdk_package' && target.type === 'sdk_version' && edge.evidenceClass === 'adapter_rule' ||
         source.type === 'sdk_version' && target.type === 'sdk_operation' && edge.evidenceClass === 'adapter_rule'
       )) throw new GraphError('GRAPH_INVALID_RELATION');
