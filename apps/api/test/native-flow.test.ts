@@ -276,12 +276,17 @@ test('PAR-EG-X-011 PAR-EG-X-012 PAR-EG-X-019 native PostgreSQL binds replay, rol
       }
     });
     await client.query('INSERT INTO repository_read_grants (organization_id,repository_id,user_id) VALUES ($1,$2,$3)', [org, repo, user]);
+    await client.query(`INSERT INTO repository_integration_mappings
+      (organization_id,repository_id,integration_id,adapter_id,adapter_version,mapping_state,created_by)
+      VALUES($1,$2,$3,'fixture-adapter','1','confirmed_by_user',$4)`, [org, repo, integration, user]);
     const visibleOrganizations = await workspaceReads.organizations(query.cookie) as { items: Array<{ id: string; name: string; role: string }> };
     assert.deepEqual(visibleOrganizations.items.map(item => ({ id: item.id, name: item.name, role: item.role })),
       [{ id: org, name: 'Test organization', role: 'member' }]);
     const visibleRepositories = await workspaceReads.repositories(org, query.cookie) as { items: Array<{ id: string; fullName: string }> };
     assert.deepEqual(visibleRepositories.items.map(item => ({ id: item.id, fullName: item.fullName })),
       [{ id: repo, fullName: 'fixture/sample' }]);
+    const visibleChanges = await workspaceReads.changes(org, repo, query.cookie) as { items: Array<{ id: string; mappingState: string }> };
+    assert.ok(visibleChanges.items.some(item => item.id === changeId && item.mappingState === 'confirmed_by_user'));
     await assert.rejects(workspaceReads.organizations(undefined), /AUTH_REQUIRED/u);
     await assert.rejects(workspaceReads.repositories(randomUUID(), query.cookie), /ACCESS_DENIED/u);
     await assert.rejects(reads(query), /ACCESS_DENIED/u);
@@ -388,6 +393,16 @@ test('PAR-EG-X-011 PAR-EG-X-012 PAR-EG-X-019 native PostgreSQL binds replay, rol
         });
         assert.equal(repositoriesResponse.statusCode, 200, repositoriesResponse.body);
         assert.deepEqual(repositoriesResponse.json().items.map((item: { id: string }) => item.id), [repo]);
+        const changesResponse = await app.inject({
+          url: `/v1/organizations/${org}/repositories/${repo}/changes`, headers: { cookie: query.cookie },
+        });
+        assert.equal(changesResponse.statusCode, 200, changesResponse.body);
+        assert.ok(changesResponse.json().items.some((item: { id: string }) => item.id === changeId));
+        const deniedChanges = await app.inject({
+          url: `/v1/organizations/${org}/repositories/${randomUUID()}/changes`,
+          headers: { cookie: query.cookie },
+        });
+        assert.equal(deniedChanges.statusCode, 404);
         const deniedWorkspace = await app.inject({ url: `/v1/organizations/${randomUUID()}/repositories`,
           headers: { cookie: query.cookie } });
         assert.equal(deniedWorkspace.statusCode, 404);
