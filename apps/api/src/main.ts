@@ -6,6 +6,7 @@ import { postgresGraphReads } from './reads.ts';
 import { configuredSignIn } from './sign-in.ts';
 import { postgresExplanationJobs } from './explanation-jobs.ts';
 import { postgresEvidenceRevision } from './evidence-stream.ts';
+import { postgresWorkspaceReads } from './workspaces.ts';
 
 const connectionString = process.env.PARALLAX_DATABASE_URL;
 const audience = process.env.PARALLAX_CI_AUDIENCE;
@@ -37,7 +38,7 @@ function browserSignIn() {
 const publicOrigin = localCompose ? undefined : process.env.PARALLAX_BROWSER_OIDC_PUBLIC_ORIGIN;
 const verifyCi = !localCompose && audience ? createCiVerifier(audience) : async () => { throw new Error('CI_IDENTITY_INVALID'); };
 const app = createApi({ verifyCi, intake: postgresIntakeStore(pool), readGraph: postgresGraphReads(pool),
-  evidenceRevision: postgresEvidenceRevision(pool), ready, signIn: browserSignIn(),
+  evidenceRevision: postgresEvidenceRevision(pool), workspaceReads: postgresWorkspaceReads(pool), ready, signIn: browserSignIn(),
   explanationJobs: publicOrigin ? postgresExplanationJobs(pool, publicOrigin, process.env.PARALLAX_AI_ENABLED === 'true') : undefined });
 try {
   if (!await ready()) throw new Error('API database migration or restricted runtime role missing');
