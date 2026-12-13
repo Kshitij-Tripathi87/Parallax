@@ -262,6 +262,10 @@ test('PAR-EG-X-011 PAR-EG-X-012 PAR-EG-X-019 native PostgreSQL binds replay, rol
     const query = { kind: 'summary' as const, organizationId: org, repositoryId: repo, runId: run, query: {},
       cookie: `__Host-parallax-session=${token}` };
     await t.test('PAR-EG-111-001 PAR-EG-112-002 read authorization needs both membership and a repository grant', async () => {
+      const memberOrganizations = await workspaceReads.organizations(query.cookie) as { items: Array<{ id: string }> };
+      assert.deepEqual(memberOrganizations.items.map(item => item.id), [org]);
+      const repositoriesWithoutGrant = await workspaceReads.repositories(org, query.cookie) as { items: unknown[] };
+      assert.deepEqual(repositoriesWithoutGrant.items, []);
       await assert.rejects(reads(query), /ACCESS_DENIED/u);
       const outside = randomUUID();
       await client.query('INSERT INTO organizations(id,name,slug) VALUES($1,$2,$2)', [outside, outside]);
@@ -373,6 +377,8 @@ test('PAR-EG-X-011 PAR-EG-X-012 PAR-EG-X-019 native PostgreSQL binds replay, rol
     await t.test('PAR-EG-113-003 PAR-EG-114-004 PAR-EG-115-005 PAR-EG-116-006 PAR-EG-117-007 PAR-EG-119-009 PAR-EG-X-013 scope and DTO checks run on HTTP reads', async subtest => {
       const app = createApi({ ready: async () => true, readGraph: reads, workspaceReads, verifyCi: async () => actor, intake: store });
       try {
+        const anonymousOrganizations = await app.inject({ url: '/v1/organizations' });
+        assert.equal(anonymousOrganizations.statusCode, 401);
         const organizationsResponse = await app.inject({ url: '/v1/organizations', headers: { cookie: query.cookie } });
         assert.equal(organizationsResponse.statusCode, 200, organizationsResponse.body);
         assert.equal(organizationsResponse.headers['cache-control'], 'private, no-store');
