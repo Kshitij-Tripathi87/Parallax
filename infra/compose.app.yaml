@@ -1,0 +1,104 @@
+name: parallax-local-app
+
+x-services-build: &services-build
+  image: parallax-local-services:dev
+  build:
+    context: ..
+    dockerfile: infra/local-app/Dockerfile
+    target: services
+
+services:
+  postgres:
+    image: postgres:18-alpine@sha256:160c9d77c84f677c94b26bd4756374f9e5a482a2d225b727776e4d8ad864bf58
+    environment:
+      POSTGRES_DB: parallax_app_local
+      POSTGRES_USER: parallax_local_admin
+      POSTGRES_PASSWORD: ${PARALLAX_LOCAL_DB_ADMIN_PASSWORD:?Set a local migration administrator password}
+    volumes:
+      - app_db:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "parallax_local_admin", "-d", "parallax_app_local"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+    networks: [database]
+
+  bootstrap:
+    <<: *services-build
+    command: ["node", "infra/local-app/bootstrap.mjs"]
+    environment:
+      PARALLAX_LOCAL_DB_ADMIN_PASSWORD: ${PARALLAX_LOCAL_DB_ADMIN_PASSWORD:?Set a local migration administrator password}
+      PARALLAX_LOCAL_DB_API_PASSWORD: ${PARALLAX_LOCAL_DB_API_PASSWORD:?Set a separate local API role password}
+      PARALLAX_LOCAL_DB_WORKER_PASSWORD: ${PARALLAX_LOCAL_DB_WORKER_PASSWORD:?Set a separate local worker role password}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks: [database]
+
+  api:
+    <<: *services-build
+    command: ["node", "infra/local-app/runtime.mjs", "api"]
+    environment:
+      PARALLAX_LOCAL_COMPOSE: 'true'
+      PARALLAX_AI_ENABLED: 'false'
+      PARALLAX_LOCAL_DB_PASSWORD: ${PARALLAX_LOCAL_DB_API_PASSWORD:?Set a separate local API role password}
+      PARALLAX_API_HOST: 0.0.0.0
+    depends_on:
+      postgres:
+        condition: service_healthy
+      bootstrap:
+        condition: service_completed_successfully
+    ports: ["127.0.0.1:3001:3001"]
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3001/v1/health/ready').then(r=>{if(!r.ok)process.exitCode=1}).catch(()=>process.exitCode=1)"]
+      interval: 3s
+      timeout: 5s
+      retries: 20
+    networks: [frontend, database]
+
+  worker:
+    <<: *services-build
+    command: ["node", "infra/local-app/runtime.mjs", "worker"]
+    environment:
+      PARALLAX_LOCAL_COMPOSE: 'true'
+      PARALLAX_AI_ENABLED: 'false'
+      PARALLAX_LOCAL_DB_PASSWORD: ${PARALLAX_LOCAL_DB_WORKER_PASSWORD:?Set a separate local worker role password}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      bootstrap:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3002/ready').then(r=>{if(!r.ok)process.exitCode=1}).catch(()=>process.exitCode=1)"]
+      interval: 3s
+      timeout: 5s
+      retries: 20
+    networks: [database]
+
+  console:
+    image: parallax-local-console:dev
+    build:
+      context: ..
+      dockerfile: infra/local-app/Dockerfile
+      target: console
+    environment:
+      PARALLAX_LOCAL_COMPOSE: 'true'
+      PARALLAX_API_URL: http://api:3001
+    depends_on:
+      api:
+        condition: service_healthy
+    ports: ["127.0.0.1:3000:3000"]
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/').then(r=>{if(!r.ok)process.exitCode=1}).catch(()=>process.exitCode=1)"]
+      interval: 3s
+      timeout: 5s
+      retries: 20
+    networks: [frontend]
+
+networks:
+  frontend:
+  database:
+    internal: true
+
+volumes:
+  app_db:

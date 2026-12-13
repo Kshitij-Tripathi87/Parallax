@@ -9,9 +9,10 @@ import { postgresEvidenceRevision } from './evidence-stream.ts';
 
 const connectionString = process.env.PARALLAX_DATABASE_URL;
 const audience = process.env.PARALLAX_CI_AUDIENCE;
+const localCompose = process.env.PARALLAX_LOCAL_COMPOSE === 'true';
 const port = Number(process.env.PORT ?? '3001');
-if (!connectionString || !audience || !Number.isInteger(port) || port < 1 || port > 65535) {
-  throw new Error('API requires PARALLAX_DATABASE_URL, PARALLAX_CI_AUDIENCE, and a valid port');
+if (!connectionString || (!localCompose && !audience) || !Number.isInteger(port) || port < 1 || port > 65535) {
+  throw new Error('API requires PARALLAX_DATABASE_URL and a valid port, plus PARALLAX_CI_AUDIENCE outside local Compose');
 }
 const pool = new Pool({ connectionString, max: 8, connectionTimeoutMillis: 3000, query_timeout: 5000, statement_timeout: 4500 });
 async function ready() {
@@ -23,6 +24,7 @@ async function ready() {
   return result.rows[0]?.ready === true;
 }
 function browserSignIn() {
+  if (localCompose) return undefined;
   const names = ['ISSUER', 'AUTHORIZE_URL', 'TOKEN_URL', 'JWKS_URL', 'CLIENT_ID', 'CLIENT_SECRET', 'PUBLIC_ORIGIN', 'STATE_KEY'] as const;
   const values = names.map(name => process.env[`PARALLAX_BROWSER_OIDC_${name}`]);
   if (values.every(value => value === undefined)) return undefined;
@@ -32,9 +34,11 @@ function browserSignIn() {
   return configuredSignIn(pool, { issuer, authorizeUrl, tokenUrl, keysUrl, clientId, clientSecret, publicOrigin,
     stateKey: Buffer.from(stateKey, 'hex') });
 }
-const app = createApi({ verifyCi: createCiVerifier(audience), intake: postgresIntakeStore(pool), readGraph: postgresGraphReads(pool),
-  evidenceRevision: postgresEvidenceRevision(pool), ready, signIn: browserSignIn(), explanationJobs: process.env.PARALLAX_BROWSER_OIDC_PUBLIC_ORIGIN
-    ? postgresExplanationJobs(pool, process.env.PARALLAX_BROWSER_OIDC_PUBLIC_ORIGIN, process.env.PARALLAX_AI_ENABLED === 'true') : undefined });
+const publicOrigin = localCompose ? undefined : process.env.PARALLAX_BROWSER_OIDC_PUBLIC_ORIGIN;
+const verifyCi = !localCompose && audience ? createCiVerifier(audience) : async () => { throw new Error('CI_IDENTITY_INVALID'); };
+const app = createApi({ verifyCi, intake: postgresIntakeStore(pool), readGraph: postgresGraphReads(pool),
+  evidenceRevision: postgresEvidenceRevision(pool), ready, signIn: browserSignIn(),
+  explanationJobs: publicOrigin ? postgresExplanationJobs(pool, publicOrigin, process.env.PARALLAX_AI_ENABLED === 'true') : undefined });
 try {
   if (!await ready()) throw new Error('API database migration or restricted runtime role missing');
   await app.listen({ host: process.env.PARALLAX_API_HOST ?? '127.0.0.1', port });

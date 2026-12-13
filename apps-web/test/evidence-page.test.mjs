@@ -13,9 +13,13 @@ const loadingUrl = new URL('../app/evidence/loading.tsx', import.meta.url);
 const hooks = registerHooks({
   resolve(specifier, context, next) {
     const source = specifier === 'next/headers' ? `export async function cookies() {
-      return { get: () => ({ value: "a".repeat(43) }) }; }`
+      const session = globalThis.__parallaxTestSession ?? "a".repeat(43);
+      return { get: () => ({ value: session }) }; }`
       : specifier === 'next/link' ? 'export default function Link({children}) { return children; }' : null;
-    return source ? { shortCircuit: true, url: `data:text/javascript,${encodeURIComponent(source)}` } : next(specifier, context);
+    if (source) return { shortCircuit: true, url: `data:text/javascript,${encodeURIComponent(source)}` };
+    // Next resolves extensionless TypeScript imports; plain Node needs the extension.
+    if (specifier.startsWith('.') && !/\.[cm]?[jt]sx?$/u.test(specifier)) return next(`${specifier}.ts`, context);
+    return next(specifier, context);
   },
   load(url, context, next) {
     if (![pageUrl.href, loadingUrl.href].includes(url)) return next(url, context);
@@ -81,6 +85,54 @@ test('PAR-EG-126-007 renders a generic service error without leaking upstream de
   const html = await render(t, [new Error('fixture internal failure')]);
   assert.match(html, /The evidence service could not be reached/u);
   assert.doesNotMatch(html, /fixture internal failure/u);
+});
+
+test('only local Compose mode permits the fixed internal HTTP API address', async t => {
+  const previous = { PARALLAX_LOCAL_COMPOSE: process.env.PARALLAX_LOCAL_COMPOSE, PARALLAX_API_URL: process.env.PARALLAX_API_URL };
+  t.after(() => {
+    for (const [key, value] of Object.entries(previous)) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+  });
+  const fetchApi = t.mock.method(globalThis, 'fetch', async endpoint => {
+    assert.equal(endpoint.origin, 'http://api:3001');
+    return Response.json({ state: 'pending' });
+  });
+  const page = async () => renderToStaticMarkup(await EvidencePage({ searchParams: Promise.resolve({ org: id, repo: id, change: id }) }));
+  process.env.PARALLAX_API_URL = 'http://api:3001';
+  delete process.env.PARALLAX_LOCAL_COMPOSE;
+  assert.match(await page(), /The evidence service could not be reached/u);
+  assert.equal(fetchApi.mock.callCount(), 0);
+
+  process.env.PARALLAX_LOCAL_COMPOSE = 'true';
+  assert.match(await page(), /Analysis is pending/u);
+  assert.equal(fetchApi.mock.callCount(), 1);
+  process.env.PARALLAX_API_URL = 'http://api:3002';
+  assert.match(await page(), /The evidence service could not be reached/u);
+  assert.equal(fetchApi.mock.callCount(), 1);
+});
+
+test('an unauthenticated visit offers sign-in only when browser sign-in is enabled', async t => {
+  const previous = { PARALLAX_API_URL: process.env.PARALLAX_API_URL, PARALLAX_BROWSER_SIGN_IN: process.env.PARALLAX_BROWSER_SIGN_IN };
+  t.after(() => {
+    for (const [key, value] of Object.entries(previous)) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+    delete globalThis.__parallaxTestSession;
+  });
+  process.env.PARALLAX_API_URL = 'https://parallax.example.invalid';
+  globalThis.__parallaxTestSession = '';
+  const page = async () => renderToStaticMarkup(await EvidencePage({ searchParams: Promise.resolve({ org: id, repo: id, change: id }) }));
+  delete process.env.PARALLAX_BROWSER_SIGN_IN;
+  const disabled = await page();
+  assert.match(disabled, /Sign in to view this change/u);
+  assert.doesNotMatch(disabled, /href="\/v1\/auth\/start"/u);
+  process.env.PARALLAX_BROWSER_SIGN_IN = 'enabled';
+  const enabled = await page();
+  assert.match(enabled, /Sign in to view this change/u);
+  assert.match(enabled, /<a href="\/v1\/auth\/start">Sign in<\/a>/u);
 });
 
 test('PAR-EG-X-006 fixture labels appear in change impact, mapped paths and provenance', async t => {
