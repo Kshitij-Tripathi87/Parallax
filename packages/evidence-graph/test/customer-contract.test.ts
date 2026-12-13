@@ -43,7 +43,7 @@ test('customer contract graph binds operations and changes to candidate contract
     contractVersion: '2026-12-13',
     reportDigestInput: { baseline: 'sha256:' + 'b'.repeat(64), candidate: contractDigest, changeId },
     limitations: [
-      'Source-code symbol mapping, SDK resolution, test discovery and runtime impact are not analyzed by the contract-only report.',
+      'OPENAPI_CONTRACT_ONLY', 'SOURCE_CODE_MAPPING_NOT_ANALYZED', 'SDK_RESOLUTION_NOT_ANALYZED',
     ],
     changes: [{
       id: changeId,
@@ -67,7 +67,7 @@ test('non-operation contract changes remain represented without inventing an ope
     context,
     contractVersion: '2026-12-13',
     reportDigestInput: { candidate: contractDigest, changeId },
-    limitations: ['No source code was analyzed.'],
+    limitations: ['OPENAPI_CONTRACT_ONLY'],
     changes: [{
       id: changeId,
       rule: 'security.schemes.changed',
