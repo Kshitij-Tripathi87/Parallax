@@ -1,10 +1,11 @@
 import { spawnSync } from 'node:child_process';
-import { assertFinalizedGraph, buildCustomerContractGraph, digest } from '../../packages/evidence-graph/src/index.ts';
+import { assertFinalizedGraph, buildCustomerContractGraph, digest, normalizeRepositoryPath } from '../../packages/evidence-graph/src/index.ts';
 import type { Digest, GraphContext, GraphSnapshot } from '@parallax/evidence-contracts';
 import { CliError, readBounded } from './files.ts';
 import { diffContracts } from './diff.ts';
 import { fingerprint, isObject, readSnapshot } from './openapi.ts';
 import { gitContext } from './repository.ts';
+import { analyzeStripeNodeCalls } from './stripe-node-adapter.ts';
 
 const uuid = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/u;
 const oidcAudiencePattern = /^[A-Za-z0-9][A-Za-z0-9._:/-]{0,255}$/u;
@@ -26,6 +27,8 @@ export type HostedConfig = {
     includeRoots?: string[];
     excludeRoots?: string[];
     maxTotalBytes?: number;
+    includeTests?: boolean;
+    exclude?: string[];
   };
 };
 export type HostedReport = {
@@ -139,13 +142,46 @@ export function buildHostedReport(
   if (comparison.changes.length > 16) {
     throw new CliError('Hosted graph promotion currently accepts at most 16 structural changes per report.', 3);
   }
-  const includeRoots = config.analysis.includeRoots?.length ? config.analysis.includeRoots : ['.'];
-  const excludeRoots = config.analysis.excludeRoots ?? [];
+  const includeRoots = (config.analysis.includeRoots?.length ? config.analysis.includeRoots : ['.'])
+    .map(value => normalizeRepositoryPath(value, true)).sort();
+  const excludeRoots = (config.analysis.excludeRoots ?? []).map(value => normalizeRepositoryPath(value, true)).sort();
   const maxTotalBytes = config.analysis.maxTotalBytes ?? 64 * 1024 * 1024;
   if (!Number.isSafeInteger(maxTotalBytes) || maxTotalBytes < 1) {
     throw new CliError('analysis.maxTotalBytes must be a positive integer.', 2);
   }
+
+  const sourceAnalysis = pair.adapterId === 'stripe-node'
+    ? analyzeStripeNodeCalls(root, {
+      includeRoots, excludeRoots,
+      maxFiles: config.analysis.maxFiles,
+      maxFileBytes: config.analysis.maxFileBytes,
+      maxTotalBytes,
+      includeTests: config.analysis.includeTests ?? true,
+      excludePatterns: config.analysis.exclude ?? [],
+    })
+    : undefined;
+  if (sourceAnalysis && (sourceAnalysis.adapterName !== adapterName || sourceAnalysis.adapterVersion !== adapterVersion)) {
+    throw new CliError('The installed Stripe adapter version does not match the trusted workflow configuration.', 2);
+  }
+  if (!sourceAnalysis && pair.adapterId !== 'openapi-structural-diff') {
+    throw new CliError('The configured hosted adapter is not supported by this CLI build.', 2);
+  }
+  const reportLimitations = sourceAnalysis
+    ? ['STRIPE_NODE_14_25_0', 'SDK_PROPERTY_FLOW_NOT_ANALYZED', 'TEST_DISCOVERY_NOT_ANALYZED',
+      'RUNTIME_IMPACT_NOT_ASSESSED', ...sourceAnalysis.limitations]
+    : [...limitations];
   const createdAt = now.toISOString();
+  const sourceEvidence = sourceAnalysis ? {
+    adapterName: sourceAnalysis.adapterName,
+    adapterVersion: sourceAnalysis.adapterVersion,
+    packageIntegrity: sourceAnalysis.packageIntegrity,
+    filesScanned: sourceAnalysis.filesScanned,
+    sourceBytes: sourceAnalysis.sourceBytes,
+    languages: sourceAnalysis.languages,
+    mappings: sourceAnalysis.mappings,
+    calls: sourceAnalysis.calls,
+    limitations: sourceAnalysis.limitations,
+  } : null;
   const reportDigestInput = {
     schemaVersion: 1,
     kind: 'openapi_contract_pair',
@@ -155,7 +191,8 @@ export function buildHostedReport(
     baselineCanonicalHash: fingerprint(baseline.document),
     candidateCanonicalHash: contractDigest,
     changes: comparison.changes,
-    limitations,
+    sourceEvidence,
+    limitations: reportLimitations,
   };
   const context: GraphContext = {
     organizationId,
@@ -178,14 +215,14 @@ export function buildHostedReport(
     scope: {
       includeRoots,
       excludeRoots,
-      fileCount: 0,
-      languages: ['openapi'],
+      fileCount: sourceAnalysis?.filesScanned ?? 0,
+      languages: sourceAnalysis?.languages ?? ['openapi'],
       limits: {
         maxFiles: config.analysis.maxFiles,
         maxFileBytes: config.analysis.maxFileBytes,
         maxTotalBytes,
       },
-      limitations: [...limitations],
+      limitations: [...reportLimitations],
     },
   };
   const snapshot = buildCustomerContractGraph({
@@ -198,7 +235,9 @@ export function buildHostedReport(
       pointer: change.pointer,
     })),
     reportDigestInput,
-    limitations,
+    limitations: reportLimitations,
+    sdkMappings: sourceAnalysis?.mappings,
+    sdkCalls: sourceAnalysis?.calls,
   });
   const reportId = digest({ graphDigest: snapshot.digest, runId, runAttempt });
   return { reportId, repositoryId, ref, workflowRef, runId, runAttempt, snapshot };
