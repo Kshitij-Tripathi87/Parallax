@@ -126,6 +126,7 @@ export function buildCustomerContractGraph(input: CustomerContractGraphInput): G
   addEdge(repository, run, 'ANALYZED_AT', reportEvidence, 'uncertain');
 
   const operations = new Map<string, GraphNode>();
+  const connectedChanges = new Set<string>();
   for (const change of changes) {
     if (!change.operation) continue;
     const match = /^([A-Z]+) (\S.*)$/u.exec(change.operation);
@@ -152,10 +153,11 @@ export function buildCustomerContractGraph(input: CustomerContractGraphInput): G
       },
     }, reportEvidence);
     addEdge(operation, node, 'CHANGED_IN', reportEvidence, 'uncertain');
+    connectedChanges.add(change.id);
   }
   // Non-operation changes (for example security scheme changes) remain first-class nodes.
   for (const change of changes) {
-    if (change.operation) continue;
+    if (connectedChanges.has(change.id)) continue;
     addNode({
       type: 'contract_change',
       attributes: {
@@ -171,9 +173,9 @@ export function buildCustomerContractGraph(input: CustomerContractGraphInput): G
     context,
     finalizationState: 'finalized' as const,
     scopeId,
-    nodes: [...nodes.values()].sort((a, b) => a.id.localeCompare(b.id)),
-    edges: edges.sort((a, b) => a.id.localeCompare(b.id)),
-    provenance: [...provenance.values()].sort((a, b) => a.id.localeCompare(b.id)),
+    nodes: [...nodes.values()].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)),
+    edges: edges.sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)),
+    provenance: [...provenance.values()].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)),
   };
   const snapshot: GraphSnapshot = { ...content, digest: snapshotIdentity(content) };
   assertFinalizedGraph(snapshot, context);
