@@ -190,7 +190,7 @@ async function main(args: string[]): Promise<void> {
 }
 
 try {
-  main(process.argv.slice(2));
+  await main(process.argv.slice(2));
 } catch (error) {
   process.stderr.write(`Parallax: ${error instanceof CliError ? error.message : 'Unexpected internal error.'}\n`);
   process.exitCode = error instanceof CliError ? error.exitCode : 70;
