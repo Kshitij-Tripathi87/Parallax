@@ -416,7 +416,7 @@ test('PAR-EG-X-011 PAR-EG-X-012 PAR-EG-X-019 native PostgreSQL binds replay, rol
         const visibleChange = changeItems.find(item => item.id === changeId);
         assert.ok(visibleChange);
         assert.equal(visibleChange.mappingState, 'confirmed_by_user');
-        assert.equal(visibleChange.sourceImpactState, 'probable');
+        assert.equal(visibleChange.sourceImpactState, 'confirmed');
         assert.equal(visibleChange.testCoverageState, 'passed');
         assert.equal(visibleChange.verificationState, 'passed');
         assert.equal(visibleChange.commitSha, actor.commitSha);
