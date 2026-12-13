@@ -76,6 +76,28 @@ async function render(t, responses) {
   return renderToStaticMarkup(await EvidencePage({ searchParams: Promise.resolve({ org: id, repo: id, change: id }) }));
 }
 
+test('AI evidence selection is clearly disabled unless the console UI flag is enabled', async t => {
+  delete process.env.PARALLAX_AI_UI_ENABLED;
+  const html = await render(t, [
+    Response.json({ state: 'ready', assessment: { ...assessment, mode: 'customer_authorized' } }),
+    Response.json({ items: [], nextCursor: null }),
+  ]);
+  assert.match(html, /AI evidence selection/u);
+  assert.match(html, /Disabled for this deployment/u);
+  assert.doesNotMatch(html, /Select supporting evidence/u);
+});
+
+test('AI evidence selection action appears only when explicitly enabled for the console', async t => {
+  process.env.PARALLAX_AI_UI_ENABLED = 'enabled';
+  const html = await render(t, [
+    Response.json({ state: 'ready', assessment: { ...assessment, mode: 'customer_authorized' } }),
+    Response.json({ items: [], nextCursor: null }),
+  ]);
+  assert.match(html, /AI evidence selection/u);
+  assert.match(html, /Select supporting evidence/u);
+  assert.match(html, /The model can select existing provenance records only/u);
+});
+
 test('PAR-EG-120-001 server loading state has status semantics', () => {
   const html = renderToStaticMarkup(LoadingEvidence());
   assert.match(html, /role="status">Loading change evidence/u);
