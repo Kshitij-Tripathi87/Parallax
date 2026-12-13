@@ -3,6 +3,13 @@ import { IntakeError } from './intake.ts';
 import { authorizeGraphRead } from './reads.ts';
 
 type Scope = { organizationId: string; repositoryId: string; cookie: string | undefined; changeId: string };
+type ExplanationJob = { id: string; state: string };
+
+export function requireExplanationJob(job: ExplanationJob | undefined): ExplanationJob {
+  if (!job) throw new IntakeError(503, 'EXPLANATION_JOB_UNAVAILABLE');
+  return job;
+}
+
 const uuid = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/u;
 
 export function postgresExplanationJobs(pool: Pool, allowedOrigin: string, enabled: boolean) {
@@ -44,9 +51,9 @@ export function postgresExplanationJobs(pool: Pool, allowedOrigin: string, enabl
             VALUES($1,'ai.explanation.requested',jsonb_build_object('taskId',$2::text),$3,$4)`,
           [scope.organizationId, inserted.rows[0].id, `explanation:${inserted.rows[0].id}`, correlationId]);
         }
-        const result = inserted.rows[0] ?? (await client.query<{ id: string; state: string }>(`
+        const result = requireExplanationJob(inserted.rows[0] ?? (await client.query<ExplanationJob>(`
           SELECT id,state FROM ai_explanation_jobs WHERE organization_id=$1 AND snapshot_id=$2
-          AND assessment_id=$3 AND requester_id=$4 AND policy_id=$5`, existingKey)).rows[0];
+          AND assessment_id=$3 AND requester_id=$4 AND policy_id=$5`, existingKey)).rows[0]);
         await client.query('COMMIT');
         return { taskId: result.id, state: result.state };
       } catch (error) {

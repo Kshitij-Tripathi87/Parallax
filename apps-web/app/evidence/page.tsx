@@ -102,7 +102,9 @@ export default async function EvidencePage({ searchParams }: { searchParams: Pro
       </form>
       {status && <p role="status">{status}</p>}
       {['Sign in to view this change.', 'Your session has expired. Sign in again.'].includes(status) && signInEnabled &&
-        <Link href="/v1/auth/start">Sign in</Link>}
+        <form action="/v1/auth/start" method="get" className="sign-in-form">
+          <button type="submit">Sign in</button>
+        </form>}
       {assessment && (
         <section aria-labelledby="assessment-heading">
           <h2 id="assessment-heading">Impact assessment</h2>
