@@ -223,7 +223,6 @@ export default async function WorkspacePage({ searchParams }: { searchParams: Pr
               </div>
             )}
           </section>
-          {organizations.length === 0 && <p role="status">{status}</p>}
         </>
       )}
     </main>
