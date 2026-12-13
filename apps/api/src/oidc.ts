@@ -21,6 +21,23 @@ export type CiIdentity = {
   runAttempt: number;
 };
 
+export class CiIdentityUnavailable extends Error {
+  constructor() {
+    super('CI_IDENTITY_PROVIDER_UNAVAILABLE');
+    this.name = 'CiIdentityUnavailable';
+  }
+}
+
+function isJwksUnavailable(error: unknown): boolean {
+  if (!(error instanceof Error)) return false;
+  const candidate = error as Error & { code?: unknown };
+  const code = typeof candidate.code === 'string' ? candidate.code : '';
+  return ['JWKSTimeout', 'FetchFailed'].includes(candidate.name) ||
+    /^(?:ECONNRESET|ECONNREFUSED|ENOTFOUND|EAI_AGAIN|ETIMEDOUT|EHOSTUNREACH|UND_ERR_CONNECT_TIMEOUT|UND_ERR_SOCKET)$/u.test(code) ||
+    candidate.name === 'TypeError' && /fetch failed|network error|failed to fetch/iu.test(candidate.message) ||
+    /(?:JWKS|JSON Web Key Set).*(?:HTTP response|timeout|network|fetch)/iu.test(candidate.message);
+}
+
 const numericId = /^[1-9][0-9]{0,19}$/u;
 const repositoryName = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/u;
 const gitRef = /^refs\/(?:heads|tags)\/[A-Za-z0-9._/-]+$/u;
@@ -37,7 +54,15 @@ export function createCiVerifier(audience: string, keys: JWTVerifyGetKey = host,
     if (token.length > 8192 || !/^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/u.test(token)) {
       throw new Error('CI_IDENTITY_INVALID');
     }
-    const { payload, protectedHeader } = await jwtVerify(token, keys, {
+    const guardedKeys: JWTVerifyGetKey = async (header, jwt) => {
+      try {
+        return await keys(header, jwt);
+      } catch (error) {
+        if (isJwksUnavailable(error)) throw new CiIdentityUnavailable();
+        throw error;
+      }
+    };
+    const { payload, protectedHeader } = await jwtVerify(token, guardedKeys, {
       issuer, audience, algorithms: ['RS256'], clockTolerance: 15, maxTokenAge: '5m',
       requiredClaims: ['iss', 'aud', 'sub', 'iat', 'nbf', 'exp'], currentDate: date,
     });

@@ -183,3 +183,18 @@ The API role receives column-level SELECT on intake metadata used for
 idempotency and receipts, but no SELECT privilege on the raw
 `ci_report_intake.report` payload. The worker retains separate access and
 reads the payload only for promotion.
+
+## CI identity provider availability and request diagnostics
+
+A GitHub Actions JWKS fetch timeout or network failure is reported as
+`503 CI_IDENTITY_PROVIDER_UNAVAILABLE` with `Retry-After: 5`. The intake
+endpoint does not persist the report in this case. Invalid signatures, issuer,
+audience, token lifetime, claims and unknown signing keys remain
+`401 CI_IDENTITY_INVALID`; clients should not retry an invalid token as if it
+were a temporary provider outage.
+
+API request logs use the server-generated request ID, route template, method,
+status and a bounded error classification. Authorization, cookies, response
+cookies and request bodies are redacted. Worker queue and outbox failures emit
+structured events with error class and a safe error code only; raw exception
+messages, connection strings, report contents and credentials are not logged.

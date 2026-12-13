@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import Fastify from 'fastify';
-import type { CiIdentity } from './oidc.ts';
+import { CiIdentityUnavailable, type CiIdentity } from './oidc.ts';
 import { IntakeError, validateSubmission, type IntakeStore } from './intake.ts';
 import type { GraphRead } from './reads.ts';
 import { registerSignIn, type SignIn } from './sign-in.ts';
@@ -19,10 +19,37 @@ export type AppOptions = {
 
 export function createApi(options: AppOptions) {
   const app = Fastify({
-    logger: false, genReqId: () => randomUUID(), requestIdHeader: false, bodyLimit: 512 * 1024,
+    logger: {
+      level: process.env.PARALLAX_LOG_LEVEL ?? 'info',
+      redact: {
+        paths: ['req.headers.authorization', 'req.headers.cookie', 'req.headers.set-cookie',
+          'res.headers.set-cookie', 'req.body'],
+        censor: '[REDACTED]',
+      },
+    },
+    disableRequestLogging: true,
+    genReqId: () => randomUUID(), requestIdHeader: false, bodyLimit: 512 * 1024,
     requestTimeout: 10_000, connectionTimeout: 15_000,
   });
   const identities = new WeakMap<object, CiIdentity>();
+  app.addHook('onResponse', async (request, reply) => {
+    request.log.info({
+      event: 'api_request_completed',
+      requestId: request.id,
+      method: request.method,
+      route: request.routeOptions.url ?? 'unmatched',
+      statusCode: reply.statusCode,
+    }, 'API request completed');
+  });
+  app.addHook('onError', async (request, _reply, error) => {
+    request.log.warn({
+      event: 'api_request_error',
+      requestId: request.id,
+      route: request.routeOptions.url ?? 'unmatched',
+      errorName: error.name,
+      errorCode: error instanceof IntakeError ? error.message : 'UNEXPECTED_ERROR',
+    }, 'API request failed');
+  });
   app.setErrorHandler((error, req, reply) => {
     const known = error instanceof IntakeError;
     const reported = error && typeof error === 'object' && 'statusCode' in error ? error.statusCode : undefined;
@@ -38,13 +65,17 @@ export function createApi(options: AppOptions) {
     return reply.code(ready ? 200 : 503).send({ status: ready ? 'ok' : 'not_ready' });
   });
   app.post<{ Params: { orgId: string } }>('/v1/organizations/:orgId/analysis-reports', {
-    onRequest: async req => {
+    onRequest: async (req, reply) => {
       const header = req.headers.authorization;
       const token = typeof header === 'string' && /^Bearer [A-Za-z0-9._-]{1,8192}$/u.test(header) ? header.slice(7) : null;
       if (!token) throw new IntakeError(401, 'CI_IDENTITY_INVALID');
       try {
         identities.set(req, await options.verifyCi(token));
-      } catch {
+      } catch (error) {
+        if (error instanceof CiIdentityUnavailable) {
+          reply.header('Retry-After', '5');
+          throw new IntakeError(503, 'CI_IDENTITY_PROVIDER_UNAVAILABLE');
+        }
         throw new IntakeError(401, 'CI_IDENTITY_INVALID');
       }
     },
