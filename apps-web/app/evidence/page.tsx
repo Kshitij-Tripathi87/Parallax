@@ -1,6 +1,7 @@
 import { cookies } from 'next/headers';
 import Link from 'next/link';
 import { resolveApiBase } from '../../lib/api-target';
+import ExplanationPanel from '../../components/ExplanationPanel';
 
 type Query = Record<string, string | string[] | undefined>;
 type ReadyImpact = {
@@ -152,6 +153,15 @@ export default async function EvidencePage({ searchParams }: { searchParams: Pro
                 })}
               </ul>
             </section>
+          )}
+          {!synthetic && (
+            <ExplanationPanel
+              organizationId={org}
+              repositoryId={repo}
+              changeId={change}
+              enabled={process.env.PARALLAX_AI_UI_ENABLED === 'enabled'}
+              evidenceIds={evidence?.items.map(item => item.id) ?? []}
+            />
           )}
           <h3>Mapped paths{synthetic && ' · Synthetic fixture'}</h3>
           {assessment.paths.length === 0 && <p>No mapped paths in this assessment.</p>}

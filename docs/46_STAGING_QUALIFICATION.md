@@ -255,7 +255,13 @@ Keep this port private to the staging service network. Do not route it through t
 
 ### Explanation UI
 
-The current `/evidence` page renders impact assessment, CI verification and provenance. It does not currently enqueue or display explanation jobs. Gate B is therefore an API/worker qualification and must be driven by an authenticated test script or API client. Do not use a screenshot of the current console as proof of the explanation flow.
+The `/evidence` page now includes an **AI evidence selection** panel for customer-authorized assessments. The console action is rendered only when `PARALLAX_AI_UI_ENABLED=enabled` is set on the web deployment. This flag controls the UI affordance only; it does not enable provider access.
+
+Gate B still requires `PARALLAX_AI_ENABLED=true` on both the API and worker, an active tenant policy with the exact provider key, and the approved provider configuration. The browser POST goes through the same-origin `/v1` proxy with the user's session and console `Origin`; the API returns a task ID, and the panel polls the task until it reaches a terminal state.
+
+The UI deliberately calls this **evidence selection**, not a free-form explanation: the provider can select only existing provenance IDs. It displays each selected evidence class, confidence and reason code, and links to a provenance record when that record is present on the current page. Structural severity, source impact, verification status and all deterministic facts remain server-derived and unchanged by the model.
+
+For Gate B capture, retain the authenticated POST, task state transitions, final outcome and gateway access-log count. A screenshot may supplement those artifacts, but it does not replace the API, database and gateway evidence.
 
 ### Monetary spend
 

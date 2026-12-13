@@ -10,6 +10,7 @@ import ts from 'typescript';
 // A browser run still owns keyboard, focus and navigation behavior.
 const pageUrl = new URL('../app/evidence/page.tsx', import.meta.url);
 const loadingUrl = new URL('../app/evidence/loading.tsx', import.meta.url);
+const panelUrl = new URL('../components/ExplanationPanel.tsx', import.meta.url);
 const hooks = registerHooks({
   resolve(specifier, context, next) {
     const source = specifier === 'next/headers' ? `export async function cookies() {
@@ -17,12 +18,13 @@ const hooks = registerHooks({
       return { get: () => ({ value: session }) }; }`
       : specifier === 'next/link' ? 'export default function Link({children}) { return children; }' : null;
     if (source) return { shortCircuit: true, url: `data:text/javascript,${encodeURIComponent(source)}` };
-    // Next resolves extensionless TypeScript imports; plain Node needs the extension.
-    if (specifier.startsWith('.') && !/\.[cm]?[jt]sx?$/u.test(specifier)) return next(`${specifier}.ts`, context);
+    if (specifier.startsWith('.') && !/\.[cm]?[jt]sx?$/u.test(specifier)) {
+      return next(specifier.endsWith('/ExplanationPanel') ? `${specifier}.tsx` : `${specifier}.ts`, context);
+    }
     return next(specifier, context);
   },
   load(url, context, next) {
-    if (![pageUrl.href, loadingUrl.href].includes(url)) return next(url, context);
+    if (![pageUrl.href, loadingUrl.href, panelUrl.href].includes(url)) return next(url, context);
     const source = readFileSync(new URL(url), 'utf8');
     return { shortCircuit: true, format: 'module', source: ts.transpileModule(source,
       { compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2024 } }).outputText };
@@ -55,11 +57,13 @@ const mappedPath = { callSite: `sha256:${'d'.repeat(64)}`, edgeIds: [`sha256:${'
   provenanceIds: [record.id], confidence: 'uncertain' };
 
 async function render(t, responses) {
-  const old = process.env.PARALLAX_API_URL;
+  const previous = { PARALLAX_API_URL: process.env.PARALLAX_API_URL, PARALLAX_AI_UI_ENABLED: process.env.PARALLAX_AI_UI_ENABLED };
   process.env.PARALLAX_API_URL = 'https://parallax.example.invalid';
   t.after(() => {
-    if (old === undefined) delete process.env.PARALLAX_API_URL;
-    else process.env.PARALLAX_API_URL = old;
+    for (const [key, value] of Object.entries(previous)) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
   });
   t.mock.method(globalThis, 'fetch', async (_url, options) => {
     assert.equal(options.cache, 'no-store');
@@ -71,6 +75,28 @@ async function render(t, responses) {
   });
   return renderToStaticMarkup(await EvidencePage({ searchParams: Promise.resolve({ org: id, repo: id, change: id }) }));
 }
+
+test('AI evidence selection is clearly disabled unless the console UI flag is enabled', async t => {
+  delete process.env.PARALLAX_AI_UI_ENABLED;
+  const html = await render(t, [
+    Response.json({ state: 'ready', assessment: { ...assessment, mode: 'customer_authorized' } }),
+    Response.json({ items: [], nextCursor: null }),
+  ]);
+  assert.match(html, /AI evidence selection/u);
+  assert.match(html, /Disabled for this deployment/u);
+  assert.doesNotMatch(html, /Select supporting evidence/u);
+});
+
+test('AI evidence selection action appears only when explicitly enabled for the console', async t => {
+  process.env.PARALLAX_AI_UI_ENABLED = 'enabled';
+  const html = await render(t, [
+    Response.json({ state: 'ready', assessment: { ...assessment, mode: 'customer_authorized' } }),
+    Response.json({ items: [], nextCursor: null }),
+  ]);
+  assert.match(html, /AI evidence selection/u);
+  assert.match(html, /Select supporting evidence/u);
+  assert.match(html, /The model can select existing provenance records only/u);
+});
 
 test('PAR-EG-120-001 server loading state has status semantics', () => {
   const html = renderToStaticMarkup(LoadingEvidence());
