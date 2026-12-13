@@ -137,7 +137,7 @@ export default function ExplanationPanel({
       const result = body as { taskId?: unknown; state?: unknown };
       if (typeof result.taskId !== 'string' ||
         !/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/u.test(result.taskId) ||
-        !['queued', 'running'].includes(String(result.state))) {
+        !['queued', 'running', 'completed', 'blocked', 'failed'].includes(String(result.state))) {
         setError('The evidence-selection service returned an invalid task receipt.');
         return;
       }
