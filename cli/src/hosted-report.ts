@@ -1,7 +1,4 @@
 import { spawnSync } from 'node:child_process';
-import { createHash } from 'node:crypto';
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 import { assertFinalizedGraph, buildCustomerContractGraph, digest } from '../../packages/evidence-graph/src/index.ts';
 import type { GraphContext, GraphSnapshot } from '@parallax/evidence-contracts';
 import { CliError, readBounded } from './files.ts';
