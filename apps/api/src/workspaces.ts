@@ -75,5 +75,56 @@ export function postgresWorkspaceReads(pool: Pool) {
         return { items: result.rows };
       });
     },
+    async changes(organizationId: string, repositoryId: string, cookie: string | undefined) {
+      return withSession(pool, cookie, organizationId, async (client, userId) => {
+        if (!uuid.test(repositoryId)) rejectHidden();
+        const grant = await client.query(`
+          SELECT 1
+          FROM repository_read_grants g
+          JOIN repositories r ON (r.id,r.organization_id)=(g.repository_id,g.organization_id)
+          JOIN github_installations i ON (i.id,i.organization_id)=(r.installation_id,r.organization_id)
+          WHERE g.organization_id=$1 AND g.repository_id=$2 AND g.user_id=$3
+            AND r.status='active' AND i.status='active'
+          LIMIT 1`, [organizationId, repositoryId, userId]);
+        if (grant.rowCount !== 1) rejectHidden();
+        const result = await client.query(`
+          SELECT c.id,c.stable_change_key AS "stableChangeKey",c.rule_id AS "ruleId",
+            c.rule_version AS "ruleVersion",c.change_kind AS "changeKind",
+            c.structural_severity AS "structuralSeverity",c.operation_id AS "operationId",
+            c.http_method AS "httpMethod",c.api_path AS "apiPath",c.json_pointer AS "jsonPointer",
+            c.detected_at AS "detectedAt",s.display_name AS "sourceName",s.status AS "sourceStatus",
+            mapping.mapping_state AS "mappingState",
+            impact.result->>'sourceImpactState' AS "sourceImpactState",
+            impact.result->>'testCoverageState' AS "testCoverageState",
+            impact.result->'verification'->>'state' AS "verificationState",
+            impact.result->>'commitSha' AS "commitSha",
+            impact.result->>'digest' AS "assessmentDigest"
+          FROM contract_changes c
+          JOIN contract_sources s ON (s.id,s.organization_id)=(c.contract_source_id,c.organization_id)
+          JOIN LATERAL (
+            SELECT m.mapping_state
+            FROM repository_integration_mappings m
+            WHERE m.organization_id=c.organization_id AND m.repository_id=$2
+              AND m.integration_id=s.integration_id AND m.mapping_state <> 'rejected'
+            ORDER BY CASE m.mapping_state
+              WHEN 'confirmed_by_user' THEN 0 WHEN 'suggested' THEN 1 ELSE 2 END,
+              m.created_at DESC,m.id
+            LIMIT 1
+          ) mapping ON TRUE
+          LEFT JOIN LATERAL (
+            SELECT a.result
+            FROM impact_assessments a
+            JOIN graph_snapshots g ON (g.organization_id,g.id)=(a.organization_id,a.snapshot_id)
+            WHERE a.organization_id=c.organization_id AND a.change_id=c.id
+              AND g.repository_id=$2 AND g.state='finalized'
+            ORDER BY a.created_at DESC,a.assessment_id DESC
+            LIMIT 1
+          ) impact ON TRUE
+          WHERE c.organization_id=$1
+          ORDER BY c.detected_at DESC,c.id DESC
+          LIMIT 100`, [organizationId, repositoryId]);
+        return { items: result.rows };
+      });
+    },
   };
 }
