@@ -54,3 +54,10 @@ verification require the separately approved staging identity provider and gatew
 The local mock rehearsal is not live staging qualification. Runtime AI remains disabled,
 no provider credentials are needed for the mock run, and WS-01-T01 remains queued
 until both live staging checks pass.
+
+## Licensing
+
+No license has been selected or published for this repository. Do not assume that the
+code is MIT-licensed or that public visibility grants reuse or redistribution rights.
+The repository owner must choose and add an explicit license before external reuse is
+permitted.
