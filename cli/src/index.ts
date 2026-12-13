@@ -138,7 +138,7 @@ function writeHostedReport(root: string, config: Config, report: ReturnType<type
   }
   try {
     mkdirSync(dirname(target), { recursive: true, mode: 0o700 });
-    const content = `${JSON.stringify(report, null, 2)}\\n`;
+    const content = `${JSON.stringify(report, null, 2)}\n`;
     if (Buffer.byteLength(content) > 512 * 1024) throw new CliError('Hosted report exceeds the 512 KiB API limit.', 3);
     writeFileSync(target, content, { flag: 'wx', mode: 0o600 });
   } catch (error) {
