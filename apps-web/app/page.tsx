@@ -6,7 +6,7 @@ export const dynamic = "force-dynamic";
 
 export default function HomePage() {
   const mode = getHomeMode(process.env.PARALLAX_API_URL, process.env.PARALLAX_DEMO, process.env.NODE_ENV);
-  if (mode === "evidence") redirect("/evidence");
+  if (mode === "evidence") redirect("/workspace");
   if (mode === "demo") {
     return (
       <>
