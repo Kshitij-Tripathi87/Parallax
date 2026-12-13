@@ -15,7 +15,10 @@ const hooks = registerHooks({
       }`;
       return { shortCircuit: true, url: `data:text/javascript,${encodeURIComponent(source)}` };
     }
-    if (specifier.startsWith('.') && !/\\.[cm]?[jt]sx?$/u.test(specifier)) return next(`${specifier}.ts`, context);
+    if (specifier.startsWith('.') &&
+      !['.ts', '.tsx', '.js', '.mjs'].some(extension => specifier.endsWith(extension))) {
+      return next(`${specifier}.ts`, context);
+    }
     return next(specifier, context);
   },
   load(url, context, next) {
@@ -41,54 +44,58 @@ const change = {
   httpMethod: 'GET', apiPath: '/v1/customers/{id}', jsonPointer: '/paths/~1customers~1{id}/get',
   detectedAt: '2026-12-13T10:00:00.000Z', sourceName: 'Stripe API', sourceStatus: 'current',
   mappingState: 'confirmed_by_user', sourceImpactState: 'probable', testCoverageState: 'stale',
-  verificationState: 'passed', commitSha: 'b'.repeat(64), assessmentDigest: `sha256:${'c'.repeat(64)}`,
+  verificationState: 'passed', commitSha: 'b'.repeat(64), assessmentDigest: 'sha256:' + 'c'.repeat(64),
 };
+
+function restoreEnvironment(t, previous) {
+  t.after(() => {
+    for (const key of ['PARALLAX_API_URL', 'PARALLAX_LOCAL_COMPOSE', 'PARALLAX_BROWSER_SIGN_IN']) {
+      if (previous[key] === undefined) delete process.env[key];
+      else process.env[key] = previous[key];
+    }
+    if (previous.session === undefined) delete globalThis.__parallaxWorkspaceSession;
+    else globalThis.__parallaxWorkspaceSession = previous.session;
+  });
+}
 
 async function render(t, responses, searchParams = {}) {
   const previous = {
     PARALLAX_API_URL: process.env.PARALLAX_API_URL,
     PARALLAX_LOCAL_COMPOSE: process.env.PARALLAX_LOCAL_COMPOSE,
     PARALLAX_BROWSER_SIGN_IN: process.env.PARALLAX_BROWSER_SIGN_IN,
-    __session: globalThis.__parallaxWorkspaceSession,
+    session: globalThis.__parallaxWorkspaceSession,
   };
-  t.after(() => {
-    for (const key of ['PARALLAX_API_URL','PARALLAX_LOCAL_COMPOSE','PARALLAX_BROWSER_SIGN_IN']) {
-      if (previous[key] === undefined) delete process.env[key];
-      else process.env[key] = previous[key];
-    }
-    if (previous.__session === undefined) delete globalThis.__parallaxWorkspaceSession;
-    else globalThis.__parallaxWorkspaceSession = previous.__session;
-  });
+  restoreEnvironment(t, previous);
   process.env.PARALLAX_API_URL = 'https://parallax.example.invalid';
   delete process.env.PARALLAX_LOCAL_COMPOSE;
   globalThis.__parallaxWorkspaceSession = session;
   t.mock.method(globalThis, 'fetch', async (endpoint, options) => {
     assert.equal(options.cache, 'no-store');
     assert.equal(options.redirect, 'error');
-    assert.equal(options.headers.cookie, `__Host-parallax-session=${session}`);
+    assert.equal(options.headers.cookie, '__Host-parallax-session=' + session);
     const response = responses.shift();
     if (response instanceof Error) throw response;
-    if (!response) assert.fail(`Unexpected workspace request: ${endpoint}`);
+    if (!response) assert.fail('Unexpected workspace request: ' + endpoint);
     return response;
   });
   return renderToStaticMarkup(await WorkspacePage({ searchParams: Promise.resolve(searchParams) }));
 }
 
-test('unauthenticated workspace shows the sign-in action only when enabled', async t => {
-  const previousSession = globalThis.__parallaxWorkspaceSession;
-  const previousSignIn = process.env.PARALLAX_BROWSER_SIGN_IN;
+test('unauthenticated workspace offers sign-in only when explicitly enabled', async t => {
+  const previous = {
+    PARALLAX_API_URL: process.env.PARALLAX_API_URL,
+    PARALLAX_LOCAL_COMPOSE: process.env.PARALLAX_LOCAL_COMPOSE,
+    PARALLAX_BROWSER_SIGN_IN: process.env.PARALLAX_BROWSER_SIGN_IN,
+    session: globalThis.__parallaxWorkspaceSession,
+  };
+  restoreEnvironment(t, previous);
+  process.env.PARALLAX_API_URL = 'https://parallax.example.invalid';
   process.env.PARALLAX_BROWSER_SIGN_IN = 'enabled';
   delete globalThis.__parallaxWorkspaceSession;
-  t.after(() => {
-    if (previousSession === undefined) delete globalThis.__parallaxWorkspaceSession;
-    else globalThis.__parallaxWorkspaceSession = previousSession;
-    if (previousSignIn === undefined) delete process.env.PARALLAX_BROWSER_SIGN_IN;
-    else process.env.PARALLAX_BROWSER_SIGN_IN = previousSignIn;
-  });
-  const calls = t.mock.method(globalThis, 'fetch', async () => assert.fail('must not call API without a session'));
+  const calls = t.mock.method(globalThis, 'fetch', async () => assert.fail('Must not call the API without a session.'));
   const html = renderToStaticMarkup(await WorkspacePage({ searchParams: Promise.resolve({}) }));
-  assert.match(html, /Sign in required/u);
-  assert.match(html, /action="\\/v1/auth/start"/u);
+  assert.ok(html.includes('Sign in required'));
+  assert.ok(html.includes('action="/v1/auth/start"'));
   assert.equal(calls.mock.callCount(), 0);
 });
 
@@ -98,54 +105,49 @@ test('renders authorized workspace, repository and live change with evidence lin
     Response.json({ items: [repository] }),
     Response.json({ items: [change] }),
   ], { org: orgId, repo: repoId });
-  assert.match(html, /Northstar/u);
-  assert.match(html, /northstar\\/billing/u);
-  assert.match(html, /GET \\/v1\\/customers\\/\\{id\\}/u);
-  assert.match(html, /Structural risk: high/u);
-  assert.match(html, /Source impact: probable/u);
-  assert.match(html, /Verification: passed/u);
-  assert.match(html, /confirmed by user mapping/u);
-  assert.match(html, /Inspect evidence/u);
-  assert.match(html, new RegExp(`/evidence\\?org=${orgId}.*repo=${repoId}.*change=${changeId}`));
+  for (const value of [
+    'Northstar', 'northstar/billing', 'GET /v1/customers/{id}', 'Structural risk: high',
+    'Source impact: probable', 'Verification: passed', 'confirmed by user mapping', 'Inspect evidence',
+    '/evidence?org=' + orgId, 'repo=' + repoId, 'change=' + changeId,
+  ]) assert.ok(html.includes(value), 'Expected rendered workspace to include: ' + value);
 });
 
 test('shows an explicit empty state when no repository read grants exist', async t => {
   const html = await render(t, [Response.json({ items: [organization] }), Response.json({ items: [] })]);
-  assert.match(html, /No repositories have been granted/u);
-  assert.doesNotMatch(html, /Inspect evidence/u);
+  assert.ok(html.includes('No repositories have been granted'));
+  assert.ok(!html.includes('Inspect evidence'));
 });
 
 test('does not expose repository changes after a denied repository read', async t => {
   const html = await render(t, [Response.json({ items: [organization] }), new Response(null, { status: 404 })]);
-  assert.match(html, /Repository access is unavailable/u);
-  assert.doesNotMatch(html, /Stripe API/u);
+  assert.ok(html.includes('Repository access is unavailable'));
+  assert.ok(!html.includes('Stripe API'));
 });
 
 test('expired sessions and unavailable API responses fail closed without leaking errors', async t => {
   await t.test('expired session', async st => {
     const html = await render(st, [new Response(null, { status: 401 })]);
-    assert.match(html, /Your session has expired/u);
-    assert.doesNotMatch(html, /Northstar/u);
+    assert.ok(html.includes('Your session has expired'));
+    assert.ok(!html.includes('Northstar'));
   });
   await t.test('transport failure', async st => {
     const html = await render(st, [new Error('internal host and credential failure')]);
-    assert.match(html, /could not be reached/u);
-    assert.doesNotMatch(html, /internal host and credential failure/u);
+    assert.ok(html.includes('could not be reached'));
+    assert.ok(!html.includes('internal host and credential failure'));
   });
 });
 
 test('unconfigured deployment never renders demo workspace data', async t => {
-  const old = process.env.PARALLAX_API_URL;
-  const oldSession = globalThis.__parallaxWorkspaceSession;
+  const previous = {
+    PARALLAX_API_URL: process.env.PARALLAX_API_URL,
+    PARALLAX_LOCAL_COMPOSE: process.env.PARALLAX_LOCAL_COMPOSE,
+    PARALLAX_BROWSER_SIGN_IN: process.env.PARALLAX_BROWSER_SIGN_IN,
+    session: globalThis.__parallaxWorkspaceSession,
+  };
+  restoreEnvironment(t, previous);
   delete process.env.PARALLAX_API_URL;
   delete globalThis.__parallaxWorkspaceSession;
-  t.after(() => {
-    if (old === undefined) delete process.env.PARALLAX_API_URL;
-    else process.env.PARALLAX_API_URL = old;
-    if (oldSession === undefined) delete globalThis.__parallaxWorkspaceSession;
-    else globalThis.__parallaxWorkspaceSession = oldSession;
-  });
   const html = renderToStaticMarkup(await WorkspacePage({ searchParams: Promise.resolve({}) }));
-  assert.match(html, /live workspace API is not configured/u);
-  assert.doesNotMatch(html, /Northstar/u);
+  assert.ok(html.includes('live workspace API is not configured'));
+  assert.ok(!html.includes('Northstar'));
 });
