@@ -1,6 +1,6 @@
 import type {
   Confidence, Digest, EdgeType, GraphContext, GraphEdge, GraphNode, GraphSnapshot,
-  NodeIdentity, Provenance, ProvenanceInput,
+  NodeIdentity, Provenance, ProvenanceInput, SourceLocation,
 } from '@parallax/evidence-contracts';
 import { GraphError } from '@parallax/evidence-contracts';
 import { assertFinalizedGraph } from './validate.ts';
@@ -14,12 +14,28 @@ export type ContractChange = {
   operation: string | null;
   pointer: string;
 };
+export type CustomerSdkOperationMapping = {
+  operation: string;
+  packageName: string;
+  packageVersion: string;
+  packageIntegrity: string;
+  symbol: string;
+};
+
+export type CustomerSdkCallSite = {
+  operation: string;
+  location: SourceLocation;
+  symbol: string;
+};
+
 export type CustomerContractGraphInput = {
   context: GraphContext;
   contractVersion: string;
   changes: readonly ContractChange[];
   reportDigestInput: unknown;
   limitations: readonly string[];
+  sdkMappings?: readonly CustomerSdkOperationMapping[];
+  sdkCalls?: readonly CustomerSdkCallSite[];
 };
 
 /**
@@ -28,14 +44,14 @@ export type CustomerContractGraphInput = {
  * The caller must provide identity values from its configured workspace and GitHub job.
  */
 export function buildCustomerContractGraph(input: CustomerContractGraphInput): GraphSnapshot {
-  const { context: supplied, contractVersion, changes, limitations } = input;
+  const { context: supplied, contractVersion, changes, limitations, sdkMappings = [], sdkCalls = [] } = input;
   if (supplied.mode !== 'customer_authorized' || !supplied.contractVersionId ||
     !supplied.organizationId || !supplied.repositoryId || !supplied.analysisRunId ||
     !supplied.commitSha || !supplied.contractDigest.startsWith('sha256:') ||
     !/^[0-9a-f]{64}$/u.test(supplied.contractDigest.slice(7))) {
     throw new GraphError('GRAPH_SCOPE_MISMATCH');
   }
-  if (!contractVersion || contractVersion.length > 256 || changes.length > 16 ||
+  if (!contractVersion || contractVersion.length > 256 || changes.length > 16 || sdkMappings.length > 32 || sdkCalls.length > 512 ||
     limitations.length === 0 || limitations.some(value => !/^[A-Za-z0-9][A-Za-z0-9._:@/-]*$/u.test(value)) || new Set(changes.map(change => change.id)).size !== changes.length) {
     throw new GraphError('GRAPH_LIMIT_EXCEEDED');
   }
@@ -155,6 +171,120 @@ export function buildCustomerContractGraph(input: CustomerContractGraphInput): G
     addEdge(operation, node, 'CHANGED_IN', reportEvidence, 'uncertain');
     connectedChanges.add(change.id);
   }
+  const sdkOperations = new Map<string, GraphNode>();
+  const packageVersions = new Map<string, { packageNode: GraphNode; versionNode: GraphNode }>();
+  for (const mapping of sdkMappings) {
+    if (!/^POST \/v1\/[A-Za-z0-9_/-]+$/u.test(mapping.operation) ||
+      !mapping.packageName || mapping.packageName.length > 120 ||
+      !mapping.packageVersion || mapping.packageVersion.length > 120 ||
+      !/^sha512-[A-Za-z0-9+/]+={0,2}$/u.test(mapping.packageIntegrity) ||
+      mapping.packageIntegrity.length > 256 ||
+      !mapping.symbol || mapping.symbol.length > 160) {
+      throw new GraphError('GRAPH_SCHEMA_INVALID');
+    }
+    const operation = operations.get(mapping.operation);
+    if (!operation || operation.type !== 'contract_operation') continue;
+    const packageKey = `${mapping.packageName}@${mapping.packageVersion}/${mapping.packageIntegrity}`;
+    let pkg = packageVersions.get(packageKey);
+    if (!pkg) {
+      const pinEvidence = evidence({
+        artifactDigest: context.reportDigest,
+        artifactKind: 'analysis_report',
+        producerName: context.adapterName,
+        producerVersion: context.adapterVersion,
+        ruleId: 'sdk.package.pin',
+        ruleVersion: '1',
+        evidenceClass: 'adapter_rule',
+        confidence: 'confirmed',
+        reasonCode: 'SDK_PACKAGE_LOCK_PINNED',
+        limitations: [...limitations],
+        contractPointer: '/info/version',
+      });
+      const packageNode = addNode({ type: 'sdk_package', attributes: { packageName: mapping.packageName } }, pinEvidence);
+      const versionNode = addNode({
+        type: 'sdk_version',
+        attributes: { packageName: mapping.packageName, version: mapping.packageVersion, integrity: mapping.packageIntegrity },
+      }, pinEvidence);
+      addEdge(packageNode, versionNode, 'CONTAINS', pinEvidence, 'confirmed');
+      pkg = { packageNode, versionNode };
+      packageVersions.set(packageKey, pkg);
+    }
+    const routeEvidence = evidence({
+      artifactDigest: context.reportDigest,
+      artifactKind: 'analysis_report',
+      producerName: context.adapterName,
+      producerVersion: context.adapterVersion,
+      ruleId: 'sdk.openapi.route.map',
+      ruleVersion: '1',
+      evidenceClass: 'adapter_rule',
+      confidence: 'confirmed',
+      reasonCode: 'PINNED_SDK_HTTP_ENDPOINT',
+      limitations: [...limitations],
+      contractPointer: operation.attributes.pointer,
+    });
+    const sdkOperation = addNode({ type: 'sdk_operation', attributes: { symbol: mapping.symbol } }, routeEvidence);
+    addEdge(pkg.versionNode, sdkOperation, 'CONTAINS', routeEvidence, 'confirmed');
+    addEdge(operation, sdkOperation, 'MAPS_TO', routeEvidence, 'confirmed');
+    sdkOperations.set(mapping.operation, sdkOperation);
+  }
+
+  const sourceNodes = new Map<string, GraphNode>();
+  for (const call of sdkCalls) {
+    const sdkOperation = sdkOperations.get(call.operation);
+    if (!sdkOperation) continue;
+    const location = call.location;
+    if (!location || !call.symbol || call.symbol.length > 160 ||
+      location.symbol !== call.symbol || !/^sha256:[0-9a-f]{64}$/u.test(location.contentDigest) ||
+      location.path.length > 512 || location.startLine < 1 || location.startColumn < 1 ||
+      location.endLine < location.startLine || location.endColumn < 1) {
+      throw new GraphError('GRAPH_INVALID_PROVENANCE');
+    }
+    const compilerEvidence = evidence({
+      artifactDigest: location.contentDigest,
+      artifactKind: 'source_file',
+      producerName: context.adapterName,
+      producerVersion: context.adapterVersion,
+      ruleId: 'typescript.sdk.call',
+      ruleVersion: '1',
+      evidenceClass: 'compiler_symbol',
+      confidence: 'confirmed',
+      reasonCode: 'SDK_CALL_SIGNATURE_RESOLVED',
+      limitations: [...limitations],
+      location,
+    });
+    const fileKey = `${location.path}/${location.contentDigest}`;
+    let sourceFile = sourceNodes.get(fileKey);
+    if (!sourceFile) {
+      sourceFile = addNode({
+        type: 'source_file',
+        attributes: { path: location.path, digest: location.contentDigest },
+      }, compilerEvidence);
+      const locationEvidence = evidence({
+        artifactDigest: location.contentDigest,
+        artifactKind: 'source_file',
+        producerName: context.adapterName,
+        producerVersion: context.adapterVersion,
+        ruleId: 'source.file.commit-bound',
+        ruleVersion: '1',
+        evidenceClass: 'source_location',
+        confidence: 'confirmed',
+        reasonCode: 'SOURCE_FILE_HASHED_AT_COMMIT',
+        limitations: [...limitations],
+        location,
+      });
+      addNode({ type: 'source_file', attributes: { path: location.path, digest: location.contentDigest } }, locationEvidence);
+      addEdge(sourceFile, commit, 'ANALYZED_AT', locationEvidence, 'confirmed');
+      sourceNodes.set(fileKey, sourceFile);
+    } else if (!sourceFile.provenanceIds.includes(compilerEvidence.id)) {
+      sourceFile.provenanceIds.push(compilerEvidence.id);
+    }
+    const callSite = addNode({
+      type: 'call_site',
+      attributes: { location, symbol: call.symbol },
+    }, compilerEvidence);
+    addEdge(callSite, sdkOperation, 'USES', compilerEvidence, 'confirmed');
+  }
+
   // Non-operation changes (for example security scheme changes) remain first-class nodes.
   for (const change of changes) {
     if (connectedChanges.has(change.id)) continue;
