@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import { generateKeyPair, SignJWT } from 'jose';
 import { Pool } from 'pg';
 import { assertFinalizedGraph, digest, edgeIdentity, nodeIdentity, provenanceIdentity, scopeIdentity, snapshotIdentity } from '@parallax/evidence-graph';
+import { matchesTrustedGraphScope } from '../../worker/src/trusted-scope.ts';
 import { evaluateImpact } from '@parallax/impact-engine';
 import type { EdgeType, GraphContext, NodeIdentity, ProvenanceInput } from '@parallax/evidence-contracts';
 import { PgBoss } from 'pg-boss';
@@ -70,8 +71,12 @@ test('PAR-EG-X-011 PAR-EG-X-012 PAR-EG-X-019 native PostgreSQL binds replay, rol
       VALUES($1,$2,$3,$4,$4,$5,'operation.removed','1','operation_removed','high',$6)`,
     [changeId, org, source, version, changeDigest, pointer]);
     await client.query(`INSERT INTO trusted_workflows (organization_id,repository_id,workflow_path,allowed_ref_pattern,
-      expected_audience,expected_subject,expected_owner_id,expected_repository,expected_workflow_ref,expected_workflow_sha,required_checks)
-      VALUES ($1,$2,'.github/workflows/parallax.yml',$3,$4,$5,$6,$7,$8,$9,ARRAY['Build','Unit tests']::text[])`,
+      expected_audience,expected_subject,expected_owner_id,expected_repository,expected_workflow_ref,expected_workflow_sha,required_checks,
+      expected_include_roots,expected_exclude_roots,allowed_languages,required_limitations,expected_max_files,expected_max_file_bytes,
+      expected_max_total_bytes,expected_analyzer_name,expected_analyzer_version,expected_adapter_name,expected_adapter_version)
+      VALUES ($1,$2,'.github/workflows/parallax.yml',$3,$4,$5,$6,$7,$8,$9,ARRAY['Build','Unit tests']::text[],
+        ARRAY['src']::text[],ARRAY[]::text[],ARRAY['typescript']::text[],ARRAY[]::text[],1,1024,1024,
+        'fixture-analyzer','1','fixture-adapter','1')`,
     [org, repo, actor.ref, actor.audience, actor.subject, actor.ownerId, actor.repository, actor.workflowRef, actor.workflowSha]);
     await client.query(`INSERT INTO console_sessions (token_digest,user_id,expires_at) VALUES ($1,$2,now()+interval '10 minutes')`,
     [createHash('sha256').update(token).digest('hex'), user]);
@@ -112,9 +117,15 @@ test('PAR-EG-X-011 PAR-EG-X-012 PAR-EG-X-019 native PostgreSQL binds replay, rol
       analyzerName: 'fixture-analyzer', analyzerVersion: '1', adapterName: 'fixture-adapter', adapterVersion: '1',
       schemaVersion: 1, mode: 'customer_authorized', graphBuilderVersion: '1', impactRuleSetVersion: '1',
       createdAt: '2026-12-10T00:00:00Z', scope: { includeRoots: ['src'], excludeRoots: [], languages: ['typescript'],
-        fileCount: 0, limitations: [], limits: { maxFiles: 1, maxFileBytes: 1024, maxTotalBytes: 1024 } },
+        fileCount: 1, limitations: [], limits: { maxFiles: 1, maxFileBytes: 1024, maxTotalBytes: 1024 } },
     };
     const scopeId = scopeIdentity(context);
+    assert.equal(matchesTrustedGraphScope({ context, nodes: [], edges: [], provenance: [], scopeId, digest: digest('scope-test'),
+      finalizationState: 'finalized' }, {
+      analyzerName: 'fixture-analyzer', analyzerVersion: '1', adapterName: 'fixture-adapter', adapterVersion: '1',
+      includeRoots: ['src'], excludeRoots: [], allowedLanguages: ['typescript'], requiredLimitations: [],
+      maxFiles: 1, maxFileBytes: 1024, maxTotalBytes: 1024,
+    }), true);
     const evidence: ProvenanceInput = { artifactDigest: context.reportDigest, artifactKind: 'analysis_report',
       producerName: context.analyzerName, producerVersion: '1', ruleId: 'test.context', ruleVersion: '1',
       evidenceClass: 'user_assertion', confidence: 'uncertain', reasonCode: 'test_context', limitations: [] };

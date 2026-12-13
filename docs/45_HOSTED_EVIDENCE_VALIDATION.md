@@ -141,3 +141,45 @@ neutral or action-required result cannot be green.
 
 This is a signed trusted-workflow attestation carried through the authenticated OIDC
 intake path. Parallax does not independently poll the GitHub Checks API in this increment.
+
+## Server-bound evidence scope
+
+Migration `0013_trusted_evidence_scope.sql` adds an explicit scan policy to
+each trusted workflow. Existing workflow rows have no configured scope, so
+promotion rejects them with `SCOPE_POLICY_UNCONFIGURED` until an owner
+provisions the policy. Submitted reports cannot widen or redefine their own
+evidence scope.
+
+Configure roots, language allowlist, scan ceilings, required limitations,
+analyzer identity and adapter identity on the trusted workflow record. Example:
+
+```sql
+UPDATE trusted_workflows
+SET expected_include_roots = ARRAY['src']::text[],
+    expected_exclude_roots = ARRAY['src/generated']::text[],
+    allowed_languages = ARRAY['typescript']::text[],
+    required_limitations = ARRAY[]::text[],
+    expected_max_files = 20000,
+    expected_max_file_bytes = 1048576,
+    expected_max_total_bytes = 52428800,
+    expected_analyzer_name = 'parallax-analyzer',
+    expected_adapter_name = 'openapi-adapter',
+    expected_adapter_version = '1'
+WHERE organization_id = '<organization-uuid>'
+  AND repository_id = '<repository-uuid>'
+  AND workflow_path = '.github/workflows/parallax.yml';
+```
+
+Names and language identifiers are exact. Include and exclude roots are exact
+sets; reported languages must be a unique, non-empty subset of allowed
+languages. Reported resource limits may be stricter than configured ceilings
+but cannot exceed them. The reported file count must be at least the number
+of unique file paths represented in the graph and cannot exceed the trusted
+maximum. Every policy-required limitation must be present. Analyzer and
+adapter names and versions are pinned to server-side values. Any mismatch is
+rejected before promotion.
+
+The API role receives column-level SELECT on intake metadata used for
+idempotency and receipts, but no SELECT privilege on the raw
+`ci_report_intake.report` payload. The worker retains separate access and
+reads the payload only for promotion.
