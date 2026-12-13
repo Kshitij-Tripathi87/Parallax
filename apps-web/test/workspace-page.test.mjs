@@ -15,6 +15,9 @@ const hooks = registerHooks({
       }`;
       return { shortCircuit: true, url: `data:text/javascript,${encodeURIComponent(source)}` };
     }
+    if (specifier === 'next/link') {
+      return { shortCircuit: true, url: new URL('./next-link-stub.mjs', import.meta.url).href };
+    }
     if (specifier.startsWith('.') &&
       !['.ts', '.tsx', '.js', '.mjs'].some(extension => specifier.endsWith(extension))) {
       return next(`${specifier}.ts`, context);
