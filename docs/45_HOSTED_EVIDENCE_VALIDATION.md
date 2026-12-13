@@ -206,3 +206,8 @@ between nodes of the same type. The evidence graph validator rejects
 cross-type supersession and cycles; PostgreSQL persists the same relation
 through migration `0015_supersedes_edges.sql`. This is graph-history metadata,
 not an assertion that the newer node has been verified.
+
+
+## Authenticated workspace discovery
+
+The API exposes `GET /v1/organizations` to list organizations for the signed-in user and `GET /v1/organizations/:orgId/repositories` to list repositories for which the user has an explicit `repository_read_grants` row. Both endpoints use the opaque console session cookie, transaction-local user/tenant context and `Cache-Control: private, no-store`. Organization membership alone does not grant repository visibility. The API runtime role therefore needs SELECT on `organizations`; the table's existing RLS policy limits visible rows to the authenticated user's memberships. Reapply `runtime-grants.sql` as the migration administrator when deploying this permission change.
