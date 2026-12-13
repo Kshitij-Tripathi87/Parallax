@@ -75,6 +75,7 @@ function fixture() {
       PARALLAX_ANALYSIS_RUN_ID: ids.analysisRun,
       PARALLAX_CONTRACT_VERSION_ID: ids.contractVersion,
       PARALLAX_ANALYZER_NAME: 'parallax',
+      PARALLAX_ANALYZER_VERSION: '0.1.0',
       PARALLAX_ADAPTER_NAME: 'openapi-structural-diff',
       PARALLAX_ADAPTER_VERSION: '1',
     };
