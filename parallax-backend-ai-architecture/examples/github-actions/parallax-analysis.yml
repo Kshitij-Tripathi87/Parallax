@@ -13,6 +13,17 @@ jobs:
     permissions:
       contents: read
       id-token: write
+    env:
+      PARALLAX_ORGANIZATION_ID: ${{ vars.PARALLAX_ORGANIZATION_ID }}
+      PARALLAX_INTERNAL_REPOSITORY_ID: ${{ vars.PARALLAX_INTERNAL_REPOSITORY_ID }}
+      PARALLAX_ANALYSIS_RUN_ID: ${{ vars.PARALLAX_ANALYSIS_RUN_ID }}
+      PARALLAX_CONTRACT_VERSION_ID: ${{ vars.PARALLAX_CONTRACT_VERSION_ID }}
+      PARALLAX_ANALYZER_NAME: ${{ vars.PARALLAX_ANALYZER_NAME }}
+      PARALLAX_ANALYZER_VERSION: ${{ vars.PARALLAX_ANALYZER_VERSION }}
+      PARALLAX_ADAPTER_NAME: ${{ vars.PARALLAX_ADAPTER_NAME }}
+      PARALLAX_ADAPTER_VERSION: ${{ vars.PARALLAX_ADAPTER_VERSION }}
+      PARALLAX_API_BASE_URL: ${{ vars.PARALLAX_API_BASE_URL }}
+      PARALLAX_CI_AUDIENCE: ${{ vars.PARALLAX_CI_AUDIENCE }}
     steps:
       - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
         with:
@@ -24,16 +35,5 @@ jobs:
         run: npm ci
       - name: Build customer-authorized contract graph
         run: node cli/src/index.ts report build parallax.config.json --output .parallax/report.json
-        env:
-          PARALLAX_ORGANIZATION_ID: ${{ vars.PARALLAX_ORGANIZATION_ID }}
-          PARALLAX_INTERNAL_REPOSITORY_ID: ${{ vars.PARALLAX_INTERNAL_REPOSITORY_ID }}
-          PARALLAX_ANALYSIS_RUN_ID: ${{ vars.PARALLAX_ANALYSIS_RUN_ID }}
-          PARALLAX_CONTRACT_VERSION_ID: ${{ vars.PARALLAX_CONTRACT_VERSION_ID }}
-          PARALLAX_ANALYZER_NAME: ${{ vars.PARALLAX_ANALYZER_NAME }}
-          PARALLAX_ADAPTER_NAME: ${{ vars.PARALLAX_ADAPTER_NAME }}
-          PARALLAX_ADAPTER_VERSION: ${{ vars.PARALLAX_ADAPTER_VERSION }}
       - name: Submit graph using GitHub Actions OIDC
         run: node cli/src/index.ts report upload --file .parallax/report.json
-        env:
-          PARALLAX_API_BASE_URL: ${{ vars.PARALLAX_API_BASE_URL }}
-          PARALLAX_CI_AUDIENCE: ${{ vars.PARALLAX_CI_AUDIENCE }}
