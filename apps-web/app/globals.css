@@ -1191,3 +1191,12 @@ button.data-table__row:hover { background: var(--p-bg-252a30); }
   .workspace-selectors { grid-template-columns: 1fr; }
   .workspace-selectors button { grid-column: auto; }
 }
+
+.workspace-selectors { grid-template-columns: 1fr; }
+.workspace-selector-form {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto;
+  gap: .7rem; align-items: end;
+}
+.workspace-selector-form button:disabled {
+  opacity: .5; cursor: not-allowed; border-color: var(--line);
+}
