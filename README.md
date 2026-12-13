@@ -1,13 +1,15 @@
-# PARALLAX Console UI v2.1 — Dual Theme
+# Parallax — API Dependency Intelligence and Reliability
 
 The root npm workspace contains the existing console, offline OpenAPI comparison CLI,
 Evidence Graph and local hosted-evidence components. Use Node.js 26.13.0 and npm 11.20.0
-for workspace checks.
+for workspace checks. `npm test` runs the complete validation matrix across the API,
+worker, console, CLI, evidence graph and impact engine, including browser tests and the
+3,164-case published inventory. `npm run test:matrix` remains available when you want
+to invoke that runner explicitly.
 
 ~~~sh
 npm ci --ignore-scripts
 npm test
-npm run test:matrix
 npm run build
 node cli/src/index.ts contract diff baseline.openapi.yaml candidate.openapi.yaml
 ~~~
@@ -25,7 +27,7 @@ loopback, uses a persistent named volume and reads `PARALLAX_DB_PASSWORD` from
 the local shell. The [full local application stack](docs/LOCAL_APPLICATION_COMPOSE.md)
 runs the API, worker and console alongside PostgreSQL in a separate Compose project.
 
-This package contains the Parallax console frontend with persistent light and dark themes.
+The canonical console lives in `apps-web/`; the API and background worker live in `apps/api/` and `apps/worker/`. The older `parallax-web-redesign/apps/web/` directory is a historical design copy, not the active application.
 
 ## Run the console locally
 
@@ -52,3 +54,10 @@ verification require the separately approved staging identity provider and gatew
 The local mock rehearsal is not live staging qualification. Runtime AI remains disabled,
 no provider credentials are needed for the mock run, and WS-01-T01 remains queued
 until both live staging checks pass.
+
+## Licensing
+
+No license has been selected or published for this repository. Do not assume that the
+code is MIT-licensed or that public visibility grants reuse or redistribution rights.
+The repository owner must choose and add an explicit license before external reuse is
+permitted.

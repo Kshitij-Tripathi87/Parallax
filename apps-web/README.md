@@ -1,52 +1,48 @@
-# Parallax Console — visual redesign v2
+# Parallax Console
 
-This is the React/Next.js front-end prototype for the Parallax dependency-intelligence console.
+The canonical web application is the root workspace package at `apps-web/` (npm
+workspace `@parallax/console`). The older `parallax-web-redesign/apps/web`
+tree is a historical design copy; new console work belongs in `apps-web/`.
 
-## Run locally
+## Toolchain
 
-Use Node.js 26 (see `.nvmrc`).
+Use the repository-pinned versions: Node.js 26.13.0 and npm 11.20.0.
 
-```bash
-cd apps/web
-npm install
-npm run dev
+From the repository root:
+
+```sh
+npm ci --ignore-scripts
+npm run dev --workspace @parallax/console
 ```
 
-Then open `http://localhost:3000`.
+Open `http://localhost:3000`. For the full local API, worker, console and PostgreSQL
+stack, use [the local application Compose runbook](../docs/LOCAL_APPLICATION_COMPOSE.md).
 
-## Design direction
+## Verification evidence
 
-- Dark-first solid graphite surfaces.
-- No gradients, glassmorphism, blur panels or neon glow.
-- Persistent left sidebar with a small semantic SVG illustration and a two-line label for each feature.
-- Main workspace emphasizes dependency evidence, changes and verification state.
-- Responsive behaviour for desktop, tablet and mobile.
+The live evidence route is `/evidence`. It reads the authenticated API read model and
+shows the impact assessment, required CI checks and their provenance receipts. The
+console home page does not silently fall back to fabricated metrics when the API is
+unconfigured. The illustrative prototype is available only when
+`PARALLAX_DEMO=enabled` is explicitly set.
 
-## Screens included
+## Checks
 
-- Overview
-- Changes and change-investigation drawer
-- Integrations
-- Migrations
-- Verification
-- CLI
-- Analysis runs
-- Policies
-- Settings
+From the repository root:
 
-The Contract-to-Code Evidence Graph is presented contextually within the change-investigation experience, and in the overview's compact relationship illustration.
+```sh
+npm test
+npm run lint
+npm run build
+```
 
-## Important implementation boundary
+`npm test` executes the complete validation matrix, including the console's server-render
+tests and cross-contract enum parity checks. `npm run lint` runs the Next.js 16 flat
+ESLint configuration for this package. `npm run build` builds all npm workspaces.
 
-This package is a functional UI prototype with local state and illustrative data. It does not yet authenticate users or call the Parallax backend. Buttons that would require backend services are intentionally demo-only. Replace `lib/demo-data.ts` with typed API clients when the API service is implemented.
+## Design and source ownership
 
-## Visual references
-
-- `../../design/previews/parallax-overview-dark.png` — overview composition.
-- `../../design/previews/overview.html` — static HTML style preview.
-- `../components/FeatureThumb.tsx` — small feature illustrations.
-- `../app/globals.css` — visual tokens and responsive rules.
-
-## Validation
-
-The TS/TSX files were parsed with TypeScript 5.8.3 using `transpileModule` with zero syntax diagnostics. A full Next.js build, lint, runtime test, accessibility audit and API integration have not been run because package installation and a backend are not yet qualified.
+- `app/globals.css`: light/dark semantic tokens and responsive application styling.
+- `app/evidence/page.tsx`: evidence and verification receipt view.
+- `components/ParallaxConsole.tsx` and `components/Screens.tsx`: the explicitly enabled illustrative prototype.
+- `lib/demo-data.ts`: illustrative fixtures only; never use these as live customer metrics.

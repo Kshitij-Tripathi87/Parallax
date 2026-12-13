@@ -262,6 +262,21 @@ test('PAR-EG-09-001 PAR-EG-10-002 PAR-EG-11-003 PAR-EG-12-004 PAR-EG-13-005 PAR-
   assert.throws(() => canonicalJson(JSON.parse('{"__proto__":{}}')), /GRAPH_JSON_INVALID/u);
 });
 
+test('accepts acyclic SUPERSEDES edges between nodes of the same type', () => {
+  const input = fixture();
+  input.nodes.push({
+    key: 'previous-operation',
+    node: { type: 'contract_operation', attributes: {
+      method: 'POST', path: '/v1/checkout/sessions/legacy', pointer: '/paths/~1v1~1checkout~1sessions~1legacy/post',
+    } },
+    evidence,
+  });
+  input.edges.push({ source: 'operation', target: 'previous-operation', type: 'SUPERSEDES', evidence });
+  const graph = build(input);
+  assert.equal(graph.edges.filter(edge => edge.type === 'SUPERSEDES').length, 1);
+  assertFinalizedGraph(graph, structuredClone(graph.context));
+});
+
 test('PAR-EG-60-004 scope, dangling edges, duplicate relations, cyclic and fixture confidence fails closed', () => {
   const graph = build();
   const expected = structuredClone(graph.context);

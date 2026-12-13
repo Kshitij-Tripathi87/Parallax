@@ -4,11 +4,17 @@ import type { ValidateFunction } from 'ajv';
 export const gitObjectIdPattern = /^(?:[a-f0-9]{40}|[a-f0-9]{64})$/u;
 
 export type Digest = `sha256:${string}`;
-export type EvidenceClass = 'compiler_symbol' | 'adapter_rule' | 'contract_parser' | 'source_location'
-  | 'test_reference' | 'user_assertion' | 'heuristic' | 'fixture' | 'ci_verification';
+export const evidenceClassValues = [
+  'compiler_symbol', 'adapter_rule', 'contract_parser', 'source_location', 'test_reference',
+  'user_assertion', 'heuristic', 'fixture', 'ci_verification',
+] as const;
+export type EvidenceClass = typeof evidenceClassValues[number];
 export type Confidence = 'confirmed' | 'probable' | 'uncertain' | 'unsupported' | 'no_evidence';
-export type EdgeType = 'CONTAINS' | 'CHANGED_IN' | 'MAPS_TO' | 'RETURNS_TYPE' | 'USES' | 'REFERENCES'
-  | 'DERIVED_FROM' | 'ANALYZED_AT' | 'COVERED_BY' | 'VERIFIED_BY' | 'SUPERSEDES';
+export const edgeTypeValues = [
+  'CONTAINS', 'CHANGED_IN', 'MAPS_TO', 'RETURNS_TYPE', 'USES', 'REFERENCES',
+  'DERIVED_FROM', 'ANALYZED_AT', 'COVERED_BY', 'VERIFIED_BY', 'SUPERSEDES',
+] as const;
+export type EdgeType = typeof edgeTypeValues[number];
 export type GraphScope = {
   organizationId: string;
   repositoryId: string;
@@ -81,6 +87,12 @@ type NodeAttributes = {
     conclusion: 'success' | 'failure' | 'cancelled' | 'skipped' | 'neutral' | 'timed_out' | 'pending' | 'action_required';
   };
 };
+export const nodeTypeValues = [
+  'contract_version', 'contract_operation', 'contract_schema', 'contract_change', 'sdk_package',
+  'sdk_version', 'sdk_operation', 'sdk_type', 'repository', 'commit', 'source_file',
+  'source_symbol', 'call_site', 'property_reference', 'test_file', 'test_case',
+  'analysis_run', 'verification_check',
+] as const satisfies readonly (keyof NodeAttributes)[];
 export type NodeType = keyof NodeAttributes;
 export type NodeIdentity = { [K in NodeType]: { type: K; attributes: NodeAttributes[K] } }[NodeType];
 export type GraphNode = NodeIdentity & { id: Digest; scopeId: Digest; provenanceIds: Digest[] };

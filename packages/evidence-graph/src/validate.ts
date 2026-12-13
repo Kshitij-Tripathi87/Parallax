@@ -157,6 +157,5 @@ export function assertFinalizedGraph(input: unknown, expectedContext: GraphConte
     }
   }
   if (incoming.size) throw new GraphError('GRAPH_CYCLE');
-  if (supersedes.size) throw new GraphError('GRAPH_INVALID_RELATION'); // Historical snapshot linkage is deferred.
   if (input.digest !== snapshotIdentity(input)) throw new GraphError('GRAPH_ID_MISMATCH');
 }

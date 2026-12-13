@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import FeatureThumb, { type FeatureKind } from "./FeatureThumb";
 import Icon, { type IconName } from "./Icon";
 import { Badge, Button } from "./ui";
@@ -25,7 +25,15 @@ const titles: Record<ScreenKey, string> = { overview: "Overview", changes: "Chan
 
 export default function ParallaxConsole() {
   const [screen, setScreen] = useState<ScreenKey>("overview");
-  const [theme, setTheme] = useState<"light" | "dark">("dark");
+  const theme = useSyncExternalStore(
+    onStoreChange => {
+      const observer = new MutationObserver(onStoreChange);
+      observer.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+      return () => observer.disconnect();
+    },
+    () => document.documentElement.dataset.theme === "light" ? "light" : "dark",
+    () => "dark",
+  );
   const [selectedChange, setSelectedChange] = useState<string | null>(null);
   const [searchOpen, setSearchOpen] = useState(false);
   const [search, setSearch] = useState("");
@@ -43,7 +51,6 @@ export default function ParallaxConsole() {
       : (document.documentElement.dataset.theme === "light" ? "light" : "dark");
     document.documentElement.dataset.theme = initial;
     document.documentElement.style.colorScheme = initial;
-    setTheme(initial);
   }, []);
 
   const toggleTheme = () => {
@@ -51,7 +58,6 @@ export default function ParallaxConsole() {
     document.documentElement.dataset.theme = next;
     document.documentElement.style.colorScheme = next;
     try { window.localStorage.setItem("parallax-theme", next); } catch { /* Theme still changes for this session. */ }
-    setTheme(next);
   };
 
   useEffect(() => {
