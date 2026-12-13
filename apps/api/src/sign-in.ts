@@ -114,7 +114,8 @@ export function configuredSignIn(pool: Pool, config: Configuration): SignIn {
       const { payload } = await jwtVerify(body.id_token, keys, { issuer: config.issuer, audience: config.clientId,
         algorithms: ['RS256'], maxTokenAge: '5m', requiredClaims: ['iss', 'aud', 'sub', 'exp', 'iat', 'nonce'] });
       if (payload.nonce !== login.nonce || payload.aud !== config.clientId ||
-        (payload.azp !== undefined && payload.azp !== config.clientId) || !payload.sub || payload.sub.length > 512) throw new Error('BAD_ID_TOKEN');
+        (payload.azp !== undefined && payload.azp !== config.clientId) ||
+        typeof payload.sub !== 'string' || !payload.sub || payload.sub.length > 512) throw new Error('BAD_ID_TOKEN');
       return { issuer: config.issuer, subject: payload.sub };
     },
     async issue(issuerId, subject, digest) {
