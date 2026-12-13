@@ -130,8 +130,9 @@ function parseReportUploadArgs(args: string[]): string {
 }
 
 function writeHostedReport(root: string, config: Config, report: ReturnType<typeof buildHostedReport>, requested?: string): string {
-  const fileName = requested ?? resolve(config.output.directory, `${report.reportId.replaceAll(':', '-')}.json`);
-  const target = resolve(root, fileName);
+  const target = requested
+    ? resolve(root, requested)
+    : resolve(root, config.output.directory, `${report.reportId.replaceAll(':', '-')}.json`);
   const location = relative(root, target);
   if (!location || location === '..' || location.startsWith(`..${sep}`) || isAbsolute(location)) {
     throw new CliError('Report output must remain inside the configured repository.', 2);
