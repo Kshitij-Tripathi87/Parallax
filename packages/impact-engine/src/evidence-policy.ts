@@ -7,7 +7,7 @@ export function canReadGraph(grant: GraphReadGrant | null, organizationId: strin
   return grant !== null && grant.organizationId === organizationId && grant.repositoryIds.includes(repositoryId);
 }
 
-type CheckConclusion = 'success' | 'failure' | 'cancelled' | 'timed_out' | 'skipped' | 'neutral' | 'pending';
+type CheckConclusion = 'success' | 'failure' | 'cancelled' | 'timed_out' | 'skipped' | 'neutral' | 'pending' | 'action_required';
 type Check = {
   name: string;
   repositoryId: string;

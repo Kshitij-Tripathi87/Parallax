@@ -2,6 +2,7 @@ import { performance } from 'node:perf_hooks';
 import { GraphError, type Confidence, type Digest, type EdgeType, type GraphContext, type GraphEdge } from '@parallax/evidence-contracts';
 import { assertFinalizedGraph, digest } from '@parallax/evidence-graph';
 import { classifyStructuralChange, impactRuleSetVersion } from './rules.ts';
+import { evaluateVerification } from './evidence-policy.ts';
 export { classifyStructuralChange, impactRuleSetVersion } from './rules.ts';
 export { canReadGraph, evaluateVerification } from './evidence-policy.ts';
 
@@ -16,12 +17,14 @@ const cap = (value: number, ceiling: number, defaultValue: number): number =>
 
 type Path = { callSite: Digest; edgeIds: Digest[]; provenanceIds: Digest[]; confidence: Confidence; propertyReference?: Digest };
 type Limits = { maxNodes: number; maxEdges: number; maxPaths: number; maxMilliseconds: number };
+export type VerificationPolicy = { requiredChecks: readonly string[]; workflowRef: string };
 
 export function evaluateImpact(
   input: unknown,
   context: GraphContext,
   changeId: Digest,
   limits: Partial<Limits> = {},
+  verificationPolicy?: VerificationPolicy,
 ) {
   assertFinalizedGraph(input, context);
   if (input.context.impactRuleSetVersion !== impactRuleSetVersion) throw new GraphError('GRAPH_SCOPE_MISMATCH');
@@ -117,6 +120,29 @@ export function evaluateImpact(
     }
     if (incomplete) break;
   }
+  const verificationNodes = input.nodes.filter(node => node.type === 'verification_check');
+  let testCoverageState: string = incomplete ? 'incomplete' : discoveredTests.size || verificationNodes.length ? 'discovered' : 'not_observed';
+  if (verificationPolicy && !incomplete) {
+    testCoverageState = evaluateVerification({
+      mode: input.context.mode,
+      repositoryId: input.context.repositoryId,
+      workflowRef: verificationPolicy.workflowRef,
+      commitSha: input.context.commitSha,
+      requiredChecks: verificationPolicy.requiredChecks,
+      discovered: verificationNodes.length > 0,
+      evidence: verificationNodes.length ? {
+        authenticated: true,
+        checks: verificationNodes.map(node => ({
+          name: node.attributes.name ?? '',
+          repositoryId: input.context.repositoryId,
+          workflowRef: node.attributes.workflowRef ?? '',
+          commitSha: node.attributes.commitSha,
+          attempt: node.attributes.attempt ?? 0,
+          conclusion: node.attributes.conclusion,
+        })),
+      } : null,
+    });
+  }
   const strongest = paths.reduce<Confidence>((best, path) =>
     confidenceOrder[path.confidence] > confidenceOrder[best] ? path.confidence : best, 'no_evidence');
   const sourceImpactState = incomplete ? 'unsupported' : strongest;
@@ -135,7 +161,7 @@ export function evaluateImpact(
     structuralSeverity: rule.severity,
     sourceImpactState,
     runtimeImpactState: 'not_assessed',
-    testCoverageState: incomplete ? 'incomplete' : discoveredTests.size ? 'discovered' : 'not_observed',
+    testCoverageState,
     affectedOperations: [...affectedOperations].sort(),
     affectedSdkOperations: [...affectedSdkOperations].sort(),
     discoveredTests: [...discoveredTests].sort(),

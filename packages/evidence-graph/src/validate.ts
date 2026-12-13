@@ -16,7 +16,7 @@ const relations: Record<Exclude<EdgeType, 'SUPERSEDES'>, Relation> = {
   DERIVED_FROM: { from: [...contractNodes, ...sourceNodes], to: ['contract_version', 'source_file', 'analysis_run', 'call_site'], confirmed: ['contract_parser', 'source_location', 'compiler_symbol'] },
   ANALYZED_AT: { from: ['repository', ...sourceNodes], to: ['commit', 'analysis_run'], confirmed: ['source_location'] },
   COVERED_BY: { from: ['call_site', 'contract_operation'], to: ['test_case'], confirmed: ['test_reference'] },
-  VERIFIED_BY: { from: ['commit'], to: ['verification_check'], confirmed: [] },
+  VERIFIED_BY: { from: ['commit'], to: ['verification_check'], confirmed: ['ci_verification'] },
 };
 
 function pathWithinScope(path: string, scope: GraphContext['scope']): void {
@@ -34,7 +34,7 @@ function validateLocation(location: SourceLocation, scope: GraphContext['scope']
 }
 
 const deterministicClasses = new Set<EvidenceClass>(['compiler_symbol', 'adapter_rule', 'contract_parser',
-  'source_location', 'test_reference']);
+  'source_location', 'test_reference', 'ci_verification']);
 
 /** Validates content and invariants. The authenticated context must come from the caller. */
 export function assertFinalizedGraph(input: unknown, expectedContext: GraphContext): asserts input is GraphSnapshot {
@@ -74,14 +74,17 @@ export function assertFinalizedGraph(input: unknown, expectedContext: GraphConte
       fixture: context.mode === 'synthetic_fixture',
     }[record.artifactKind];
     const producerMatches = (record.producerName === context.analyzerName && record.producerVersion === context.analyzerVersion) ||
-      (record.producerName === context.adapterName && record.producerVersion === context.adapterVersion);
+      (record.producerName === context.adapterName && record.producerVersion === context.adapterVersion) ||
+      (record.artifactKind === 'ci_verification' && context.mode === 'customer_authorized' &&
+        record.producerName === 'github-actions');
     if (!artifactMatches || !producerMatches) throw new GraphError('GRAPH_INVALID_PROVENANCE');
     if (record.evidenceClass === 'contract_parser' && record.artifactKind !== 'canonical_contract' ||
       record.evidenceClass === 'adapter_rule' && (record.producerName !== context.adapterName ||
         record.producerVersion !== context.adapterVersion || !record.contractPointer) ||
       record.evidenceClass === 'test_reference' && record.artifactKind !== 'test_artifact' ||
       record.evidenceClass === 'compiler_symbol' && !['sdk_declaration', 'source_file'].includes(record.artifactKind) ||
-      record.evidenceClass === 'fixture' && record.artifactKind !== 'fixture') {
+      record.evidenceClass === 'fixture' && record.artifactKind !== 'fixture' ||
+      record.evidenceClass === 'ci_verification' && record.artifactKind !== 'ci_verification') {
       throw new GraphError('GRAPH_INVALID_PROVENANCE');
     }
     if (id !== provenanceIdentity(scopeId, payload)) throw new GraphError('GRAPH_ID_MISMATCH');
@@ -129,7 +132,9 @@ export function assertFinalizedGraph(input: unknown, expectedContext: GraphConte
         (source.type !== 'property_reference' || target.type !== 'call_site' ||
           !['compiler_symbol', 'fixture'].includes(edge.evidenceClass))) throw new GraphError('GRAPH_INVALID_RELATION');
       if (edge.confidence === 'confirmed' && !relation.confirmed.includes(edge.evidenceClass)) throw new GraphError('GRAPH_INVALID_CONFIDENCE');
-      if (edge.type === 'MAPS_TO' && !['adapter_rule', 'fixture'].includes(edge.evidenceClass) ||
+      if (edge.type === 'VERIFIED_BY' && !(record.artifactKind === 'ci_verification' ||
+        (record.artifactKind === 'fixture' && context.mode === 'synthetic_fixture')) ||
+        edge.type === 'MAPS_TO' && !['adapter_rule', 'fixture'].includes(edge.evidenceClass) ||
         edge.type === 'USES' && !(edge.evidenceClass === 'compiler_symbol' && record.artifactKind === 'sdk_declaration' ||
           edge.evidenceClass === 'fixture' && context.mode === 'synthetic_fixture')) {
         throw new GraphError('GRAPH_INVALID_PROVENANCE');
