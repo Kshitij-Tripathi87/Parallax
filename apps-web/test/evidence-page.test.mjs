@@ -9,7 +9,7 @@ import ts from 'typescript';
 // Test the actual server-rendered views with a stub Next request context.
 // A browser run still owns keyboard, focus and navigation behavior.
 const pageUrl = new URL('../app/evidence/page.tsx', import.meta.url);
-const loadingUrl = new URL('../app/evidence/loading.tsx', import.meta.url);
+const loadingUrl = new URL('../app/evidence/loading.tsx', import.meta.url);\nconst panelUrl = new URL('../components/ExplanationPanel.tsx', import.meta.url);
 const hooks = registerHooks({
   resolve(specifier, context, next) {
     const source = specifier === 'next/headers' ? `export async function cookies() {
@@ -22,7 +22,7 @@ const hooks = registerHooks({
     return next(specifier, context);
   },
   load(url, context, next) {
-    if (![pageUrl.href, loadingUrl.href].includes(url)) return next(url, context);
+    if (![pageUrl.href, loadingUrl.href, panelUrl.href].includes(url)) return next(url, context);
     const source = readFileSync(new URL(url), 'utf8');
     return { shortCircuit: true, format: 'module', source: ts.transpileModule(source,
       { compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2024 } }).outputText };
