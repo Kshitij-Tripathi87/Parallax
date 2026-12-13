@@ -44,6 +44,7 @@ the config file.
 | `PARALLAX_ANALYSIS_RUN_ID` | Pre-provisioned analysis run UUID for this exact commit |
 | `PARALLAX_CONTRACT_VERSION_ID` | Pre-provisioned candidate contract version UUID |
 | `PARALLAX_ANALYZER_NAME` | Must match the trusted workflow's analyzer name |
+| `PARALLAX_ANALYZER_VERSION` | Must match the installed Parallax CLI version and trusted workflow policy |
 | `PARALLAX_ADAPTER_NAME` | Must match the config adapter ID and trusted workflow |
 | `PARALLAX_ADAPTER_VERSION` | Must match the trusted workflow's adapter version |
 | `PARALLAX_API_BASE_URL` | HTTPS origin of the Parallax API |
@@ -52,7 +53,7 @@ the config file.
 GitHub supplies `GITHUB_REPOSITORY`, `GITHUB_REPOSITORY_ID`, `GITHUB_REF`,
 `GITHUB_SHA`, `GITHUB_WORKFLOW_REF`, `GITHUB_RUN_ID`,
 `GITHUB_RUN_ATTEMPT`, `ACTIONS_ID_TOKEN_REQUEST_URL` and
-`ACTIONS_ID_TOKEN_REQUEST_TOKEN`. The workflow must grant
+`ACTIONS_ID_TOKEN_REQUEST_TOKEN`. The example workflow places all shared identity variables at job scope so both build and upload receive the same values. It must grant
 `id-token: write`; the CLI obtains a short-lived OIDC token from the Actions
 runtime and sends it directly to the configured Parallax API. It stores no
 long-lived API token.
