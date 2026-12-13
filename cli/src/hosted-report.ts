@@ -10,8 +10,11 @@ const uuid = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/u;
 const oidcAudiencePattern = /^[A-Za-z0-9][A-Za-z0-9._:/-]{0,255}$/u;
 const gitSha = /^(?:[a-f0-9]{40}|[a-f0-9]{64})$/u;
 const limitations = [
-  'Source-code symbol mapping, SDK resolution, test discovery and runtime impact are not analyzed by the contract-only report.',
-  'Application impact remains no_evidence until customer-authorized source and test evidence is added.',
+  'OPENAPI_CONTRACT_ONLY',
+  'SOURCE_CODE_MAPPING_NOT_ANALYZED',
+  'SDK_RESOLUTION_NOT_ANALYZED',
+  'TEST_DISCOVERY_NOT_ANALYZED',
+  'RUNTIME_IMPACT_NOT_ASSESSED',
 ] as const;
 
 export type HostedConfig = {
