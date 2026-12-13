@@ -26,16 +26,18 @@ function git(cwd: string, args: string[]): string | null {
   }
 }
 
-export function gitContext(directory: string): { root: string; head: string | null } | null {
+export function gitContext(directory: string): { root: string; head: string | null; workingTreeClean: boolean } | null {
   const top = git(directory, ['rev-parse', '--show-toplevel']);
   if (top === null) return null;
   const root = realpathSync(top.replace(/\r?\n$/u, ''));
   const revision = git(root, ['rev-parse', '--verify', 'HEAD']);
   const head = revision?.trim() ?? null;
+  const status = git(root, ['status', '--porcelain=v1', '--untracked-files=all']);
+  if (status === null) throw new CliError('Git could not verify the working tree state.', 4);
   if (head && !/^(?:[0-9a-f]{40}|[0-9a-f]{64})$/u.test(head)) {
     throw new CliError('Git returned an unsupported commit identifier.', 4);
   }
-  return { root, head };
+  return { root, head, workingTreeClean: status.length === 0 };
 }
 
 type Limits = { maxFiles: number; maxFileBytes: number; includeTests: boolean; exclude?: string[] };
@@ -104,6 +106,7 @@ export function inventoryRepository(directory: string, limits: Limits) {
     schemaVersion: 1,
     analysisKind: 'local_repository_inventory',
     observedHead: repository.head,
+    workingTreeClean: repository.workingTreeClean,
     basis: 'working_tree',
     files,
     excluded,
