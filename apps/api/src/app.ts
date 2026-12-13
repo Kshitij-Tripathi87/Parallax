@@ -18,6 +18,7 @@ export type AppOptions = {
   workspaceReads?: {
     organizations(cookie: string | undefined): Promise<unknown>;
     repositories(organizationId: string, cookie: string | undefined): Promise<unknown>;
+    changes(organizationId: string, repositoryId: string, cookie: string | undefined): Promise<unknown>;
   };
 };
 
@@ -102,6 +103,11 @@ export function createApi(options: AppOptions) {
       reply.header('Cache-Control', 'private, no-store');
       return workspaceReads.repositories(req.params.orgId, req.headers.cookie);
     });
+    app.get<{ Params: { orgId: string; repoId: string } }>(
+      '/v1/organizations/:orgId/repositories/:repoId/changes', async (req, reply) => {
+        reply.header('Cache-Control', 'private, no-store');
+        return workspaceReads.changes(req.params.orgId, req.params.repoId, req.headers.cookie);
+      });
   }
   const base = '/v1/organizations/:orgId/repositories/:repoId';
   const revision = options.evidenceRevision;
