@@ -211,10 +211,13 @@ async function work(client: PoolClient, scope: QueueScope): Promise<Disposition>
       impact.sourceImpactState, impact.runtimeImpactState, impact.testCoverageState, impact,
     ]);
     const provenance = [...new Set(impact.paths.flatMap(path => path.provenanceIds))];
+    const verificationProvenance = [...new Set(impact.verification?.checks.flatMap(check => check.evidenceIds) ?? [])];
     await client.query(`
       INSERT INTO impact_evidence_links (organization_id,snapshot_id,assessment_id,provenance_id,relation_role)
-      SELECT $1,$2,$3,id,'impact_path' FROM unnest($4::text[]) AS id`,
-    [scope.organizationId, snapshot, impact.assessmentId, provenance]);
+      SELECT $1::uuid,$2::uuid,$3::text,id,'impact_path' FROM unnest($4::text[]) AS id
+      UNION ALL
+      SELECT $1::uuid,$2::uuid,$3::text,id,'verification' FROM unnest($5::text[]) AS id`,
+    [scope.organizationId, snapshot, impact.assessmentId, provenance, verificationProvenance]);
   }
   return remember(client, scope, 'published', null, snapshot);
 }

@@ -8,6 +8,15 @@ type ReadyImpact = {
   sourceImpactState: string;
   runtimeImpactState: string;
   testCoverageState: string;
+  verification?: {
+    state: string;
+    workflowRef: string;
+    requiredChecks: string[];
+    checks: Array<{
+      checkId: string; name: string; attempt: number; commitSha: string;
+      conclusion: string; evidenceIds: string[];
+    }>;
+  };
   commitSha: string;
   graphDigest: string;
   mode: string;
@@ -17,6 +26,7 @@ type ReadyImpact = {
 };
 type EvidencePage = { items: Array<{
   id: string; evidenceClass: string; confidence: string; reasonCode: string;
+  producerName?: string; producerVersion?: string;
   location?: { path: string; startLine: number; endLine: number };
   contractPointer?: string;
 }>; nextCursor: string | null };
@@ -109,6 +119,38 @@ export default async function EvidencePage({ searchParams }: { searchParams: Pro
           <p>Graph <code>{assessment.graphDigest}</code></p>
           {assessment.reasonCodes.length > 0 && <p>{assessment.reasonCodes.map(label).join(', ')}</p>}
           {assessment.limitations.length > 0 && <p>Limits: {assessment.limitations.map(label).join(', ')}</p>}
+          {assessment.verification && (
+            <section className="live-verification" aria-labelledby="verification-heading">
+              <h3 id="verification-heading">CI verification</h3>
+              <p className="live-verification__status" role="status">
+                {assessment.verification.state === 'passed' && 'All required checks passed for this commit.'}
+                {assessment.verification.state === 'failed' && 'At least one required check failed for this commit.'}
+                {assessment.verification.state === 'stale' && 'Verification evidence belongs to a different commit.'}
+                {assessment.verification.state === 'incomplete' && 'Required checks are missing, pending, skipped, or the analysis was incomplete.'}
+                {assessment.verification.state === 'untrusted' && 'Verification evidence did not satisfy the trust policy.'}
+                {assessment.verification.state === 'discovered' && 'Checks were observed, but required verification is not complete.'}
+                {assessment.verification.state === 'required' && 'Required verification has not completed.'}
+                {assessment.verification.state === 'not_observed' && 'No verification evidence was observed.'}
+              </p>
+              <p>Trusted workflow <code>{assessment.verification.workflowRef}</code></p>
+              <ul className="live-verification__checks">
+                {assessment.verification.requiredChecks.map(name => {
+                  const check = assessment.verification!.checks.filter(item => item.name === name)
+                    .sort((a, b) => b.attempt - a.attempt)[0];
+                  const evidenceId = check?.evidenceIds[0];
+                  return <li key={name}>
+                    <span className="live-verification__name">{name}</span>
+                    <span className="live-verification__result">
+                      {check ? label(check.conclusion) + ' · attempt ' + check.attempt : 'Not observed'}
+                    </span>
+                    {evidenceId && visibleEvidence.has(evidenceId)
+                      ? <a href={'#' + evidenceId}>Evidence receipt</a>
+                      : evidenceId ? <span>Evidence receipt unavailable</span> : null}
+                  </li>;
+                })}
+              </ul>
+            </section>
+          )}
           <h3>Mapped paths{synthetic && ' · Synthetic fixture'}</h3>
           {assessment.paths.length === 0 && <p>No mapped paths in this assessment.</p>}
           {assessment.paths.map((path, index) => (
@@ -131,6 +173,7 @@ export default async function EvidencePage({ searchParams }: { searchParams: Pro
           {evidence.items.map(record => <details key={record.id}>
             <summary>{label(record.evidenceClass)} · {label(record.confidence)}</summary>
             <p id={record.id} tabIndex={-1}>{label(record.reasonCode)}</p>
+            {record.producerName && <p>Producer <code>{record.producerName}{record.producerVersion ? '@' + record.producerVersion : ''}</code></p>}
             {record.location && <p><code>{record.location.path}:{record.location.startLine}–{record.location.endLine}</code></p>}
             {record.contractPointer !== undefined && <p><code>{record.contractPointer || '/'}</code></p>}
             <code>{record.id}</code>

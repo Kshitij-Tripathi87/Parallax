@@ -37,8 +37,20 @@ const assessment = {
   structuralSeverity: 'breaking', sourceImpactState: 'unsupported', runtimeImpactState: 'not_assessed',
   testCoverageState: 'stale', mode: 'synthetic_fixture', paths: [], reasonCodes: [], limitations: [],
   commitSha: 'a'.repeat(40), graphDigest: `sha256:${'b'.repeat(64)}`,
+  verification: {
+    state: 'stale', workflowRef: 'fixture/repo/.github/workflows/ci.yml@refs/heads/main',
+    requiredChecks: ['Build', 'Unit tests'],
+    checks: [
+      { checkId: 'build-1', name: 'Build', attempt: 2, commitSha: 'a'.repeat(40), conclusion: 'success',
+        evidenceIds: [`sha256:${'f'.repeat(64)}`] },
+      { checkId: 'tests-1', name: 'Unit tests', attempt: 2, commitSha: 'a'.repeat(40), conclusion: 'failure',
+        evidenceIds: [`sha256:${'g'.repeat(64)}`] },
+    ],
+  },
 };
 const record = { id: `sha256:${'c'.repeat(64)}`, evidenceClass: 'fixture', confidence: 'uncertain', reasonCode: 'synthetic_fixture' };
+const verificationRecord = { id: `sha256:${'f'.repeat(64)}`, evidenceClass: 'ci_verification',
+  confidence: 'confirmed', reasonCode: 'authenticated_check_run', producerName: 'github-actions', producerVersion: 'b'.repeat(40) };
 const mappedPath = { callSite: `sha256:${'d'.repeat(64)}`, edgeIds: [`sha256:${'e'.repeat(64)}`],
   provenanceIds: [record.id], confidence: 'uncertain' };
 
@@ -71,6 +83,49 @@ test('PAR-EG-121-002 PAR-EG-123-004 PAR-EG-124-005 renders empty, stale and unsu
   assert.match(html, /Source impact could not be determined/u);
   assert.match(html, /Synthetic fixture/u);
 });
+test('renders per-check verification status, attempts, workflow and linked provenance receipts', async t => {
+  const html = await render(t, [
+    Response.json({ state: 'ready', assessment: { ...assessment, mode: 'customer_authorized',
+      testCoverageState: 'passed', verification: { ...assessment.verification, state: 'passed' } } }),
+    Response.json({ items: [verificationRecord, {
+      ...verificationRecord, id: `sha256:${'g'.repeat(64)}`, reasonCode: 'authenticated_check_run',
+    }], nextCursor: null }),
+  ]);
+  assert.match(html, /CI verification/u);
+  assert.match(html, /All required checks passed for this commit/u);
+  assert.match(html, /Trusted workflow/u);
+  assert.match(html, /Build/u);
+  assert.match(html, /Unit tests/u);
+  assert.match(html, /success · attempt 2/u);
+  assert.match(html, /failure · attempt 2/u);
+  assert.match(html, /href="#sha256:f{64}">Evidence receipt/u);
+  assert.match(html, /Producer <code>github-actions@b{40}<\/code>/u);
+});
+
+test('verification states are explained without collapsing non-green outcomes', async t => {
+  await t.test('failed', async st => {
+    const html = await render(st, [
+      Response.json({ state: 'ready', assessment: { ...assessment, verification: { ...assessment.verification, state: 'failed' } } }),
+      Response.json({ items: [], nextCursor: null }),
+    ]);
+    assert.match(html, /At least one required check failed for this commit/u);
+  });
+  await t.test('incomplete', async st => {
+    const html = await render(st, [
+      Response.json({ state: 'ready', assessment: { ...assessment, verification: { ...assessment.verification, state: 'incomplete' } } }),
+      Response.json({ items: [], nextCursor: null }),
+    ]);
+    assert.match(html, /Required checks are missing, pending, skipped/u);
+  });
+  await t.test('untrusted', async st => {
+    const html = await render(st, [
+      Response.json({ state: 'ready', assessment: { ...assessment, verification: { ...assessment.verification, state: 'untrusted' } } }),
+      Response.json({ items: [], nextCursor: null }),
+    ]);
+    assert.match(html, /did not satisfy the trust policy/u);
+  });
+});
+
 test('PAR-EG-122-003 keeps the impact visible when provenance is unavailable', async t => {
   const html = await render(t, [Response.json({ state: 'ready', assessment }), new Response(null, { status: 503 })]);
   assert.match(html, /Evidence details could not be loaded/u);

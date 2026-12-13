@@ -1057,3 +1057,30 @@ button.data-table__row:hover { background: var(--p-bg-252a30); }
   .theme-toggle { width: 34px; padding: 0; }
   .theme-toggle span { display: none; }
 }
+
+/* Live CI verification evidence */
+.live-verification {
+  margin: 18px 0;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+}
+.live-verification h3 { margin: 0 0 8px; }
+.live-verification__status { margin: 0 0 12px; color: var(--text); font-weight: 600; }
+.live-verification__checks { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.live-verification__checks li {
+  display: grid;
+  grid-template-columns: minmax(100px, 1fr) auto auto;
+  gap: 12px;
+  align-items: center;
+  padding: 10px 0;
+  border-top: 1px solid var(--line);
+}
+.live-verification__name { font-weight: 600; }
+.live-verification__result { color: var(--text-2); font-variant-numeric: tabular-nums; }
+.live-verification code { overflow-wrap: anywhere; }
+@media (max-width: 620px) {
+  .live-verification__checks li { grid-template-columns: 1fr auto; }
+  .live-verification__checks li a { grid-column: 1 / -1; }
+}
