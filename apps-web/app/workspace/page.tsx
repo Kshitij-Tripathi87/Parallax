@@ -1,4 +1,5 @@
 import { cookies } from 'next/headers';
+import Link from 'next/link';
 import { resolveApiBase } from '../../lib/api-target';
 
 type Query = Record<string, string | string[] | undefined>;
@@ -140,7 +141,7 @@ export default async function WorkspacePage({ searchParams }: { searchParams: Pr
   return (
     <main className="live-evidence workspace-page">
       <header className="workspace-header">
-        <a href="/workspace" className="workspace-brand">parallax</a>
+        <Link href="/workspace" className="workspace-brand">parallax</Link>
         <div>
           <p className="workspace-eyebrow">DEPENDENCY INTELLIGENCE</p>
           <h1>Workspace</h1>
@@ -216,7 +217,7 @@ export default async function WorkspacePage({ searchParams }: { searchParams: Pr
                     </div>
                     <div className="workspace-change__side">
                       <span className="workspace-mapping">{label(change.mappingState)} mapping</span>
-                      <a href={href}>Inspect evidence <span aria-hidden="true">→</span></a>
+                      <Link href={href}>Inspect evidence <span aria-hidden="true">→</span></Link>
                     </div>
                   </article>;
                 })}
