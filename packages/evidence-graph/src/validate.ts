@@ -7,7 +7,7 @@ const contractNodes: NodeType[] = ['contract_operation', 'contract_schema', 'con
 const sourceNodes: NodeType[] = ['source_file', 'source_symbol', 'call_site', 'property_reference', 'test_file', 'test_case'];
 type Relation = { from: readonly NodeType[]; to: readonly NodeType[]; confirmed: readonly EvidenceClass[] };
 const relations: Record<Exclude<EdgeType, 'SUPERSEDES'>, Relation> = {
-  CONTAINS: { from: ['contract_version'], to: contractNodes, confirmed: ['contract_parser'] },
+  CONTAINS: { from: ['contract_version', 'sdk_package', 'sdk_version'], to: [...contractNodes, 'sdk_version', 'sdk_operation'], confirmed: ['contract_parser', 'adapter_rule'] },
   CHANGED_IN: { from: ['contract_operation', 'contract_schema'], to: ['contract_change'], confirmed: ['contract_parser'] },
   MAPS_TO: { from: ['contract_operation'], to: ['sdk_operation'], confirmed: ['adapter_rule'] },
   RETURNS_TYPE: { from: ['sdk_operation'], to: ['sdk_type'], confirmed: ['compiler_symbol'] },
@@ -128,6 +128,11 @@ export function assertFinalizedGraph(input: unknown, expectedContext: GraphConte
     } else {
       const relation = relations[edge.type];
       if (!relation.from.includes(source.type) || !relation.to.includes(target.type)) throw new GraphError('GRAPH_INVALID_RELATION');
+      if (edge.type === 'CONTAINS' && !(
+        source.type === 'contract_version' && contractNodes.includes(target.type) && edge.evidenceClass === 'contract_parser' ||
+        source.type === 'sdk_package' && target.type === 'sdk_version' && edge.evidenceClass === 'adapter_rule' ||
+        source.type === 'sdk_version' && target.type === 'sdk_operation' && edge.evidenceClass === 'adapter_rule'
+      )) throw new GraphError('GRAPH_INVALID_RELATION');
       if (edge.type === 'DERIVED_FROM' && (target.type === 'call_site' || edge.evidenceClass === 'compiler_symbol') &&
         (source.type !== 'property_reference' || target.type !== 'call_site' ||
           !['compiler_symbol', 'fixture'].includes(edge.evidenceClass))) throw new GraphError('GRAPH_INVALID_RELATION');
@@ -135,7 +140,7 @@ export function assertFinalizedGraph(input: unknown, expectedContext: GraphConte
       if (edge.type === 'VERIFIED_BY' && !(record.artifactKind === 'ci_verification' ||
         (record.artifactKind === 'fixture' && context.mode === 'synthetic_fixture')) ||
         edge.type === 'MAPS_TO' && !['adapter_rule', 'fixture'].includes(edge.evidenceClass) ||
-        edge.type === 'USES' && !(edge.evidenceClass === 'compiler_symbol' && record.artifactKind === 'sdk_declaration' ||
+        edge.type === 'USES' && !(edge.evidenceClass === 'compiler_symbol' && ['sdk_declaration', 'source_file'].includes(record.artifactKind) ||
           edge.evidenceClass === 'fixture' && context.mode === 'synthetic_fixture')) {
         throw new GraphError('GRAPH_INVALID_PROVENANCE');
       }
